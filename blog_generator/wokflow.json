@@ -1,0 +1,4184 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        6896,
+        1008
+      ],
+      "id": "735d1db1-2ea1-481b-a869-b8f2f50f4f9a",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        1776
+      ],
+      "id": "763d3797-5094-4efe-8839-9391d1378439",
+      "name": "Schedule Trigger",
+      "notesInFlow": true,
+      "notes": "Run once a day at 7AM"
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date();\nconst runId = $execution.id; // \nconst timestamp = now.toISOString();\n\nreturn [{\n  json: {\n    run_id: runId,\n    timestamp: timestamp,\n    year: now.getFullYear(),\n    month: now.getMonth() + 1,\n    day: now.getDate()\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        1776
+      ],
+      "id": "30ac776d-b031-4a33-a905-9d59961159e6",
+      "name": "execution vars",
+      "notesInFlow": true,
+      "notes": "Get execution var, run_id, time.."
+    },
+    {
+      "parameters": {
+        "jsCode": "const usedSlugs = $input.all().map(item => item.json?.topic_slug || \"\");\n\nreturn [{ json: { used_slugs: usedSlugs, run_id: $('execution vars').first().json.run_id } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        1776
+      ],
+      "id": "e4ceeb73-dd73-419e-b90a-6bf55a1ba3ba",
+      "name": "create array of posts",
+      "executeOnce": false,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.reddit.com/api/v1/access_token",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "reditbot/1.0 (by /u/suck_my_roooster)"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "client_credentials"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2464,
+        368
+      ],
+      "id": "d848c217-1ddc-4521-93e7-6a98ead1a592",
+      "name": "reddit token",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "1sVlgTHUd6huB7NK",
+          "name": "Reddit basic auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        3136,
+        368
+      ],
+      "id": "de1d5a1e-d7fc-4b6a-996e-8fba7a18c9bd",
+      "name": "loop over subreddits"
+    },
+    {
+      "parameters": {
+        "url": "=https://oauth.reddit.com/{{ $json.subreddits }}/hot",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "redditOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "25"
+            },
+            {
+              "name": "t",
+              "value": "day"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer  {{ $('reddit token').item.json.access_token }}"
+            },
+            {
+              "name": "User-Agent",
+              "value": "reditbot/1.0 (by /u/suck_my_roooster)"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3360,
+        288
+      ],
+      "id": "c872ac77-f203-4632-bf3e-ac20dadf0d3b",
+      "name": "get hot posts",
+      "retryOnFail": true,
+      "waitBetweenTries": 500,
+      "credentials": {
+        "redditOAuth2Api": {
+          "id": "q6PjfN0llGJw8QeW",
+          "name": "Reddit account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        368
+      ],
+      "id": "354faff9-e464-4aee-adb4-6a40ada6b579",
+      "name": "Wait",
+      "webhookId": "1d0ddf53-ff3c-424f-9768-711fcb674f24"
+    },
+    {
+      "parameters": {
+        "url": "https://hn.algolia.com/api/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tags",
+              "value": "story"
+            },
+            {
+              "name": "query",
+              "value": "={{ $json.query }}"
+            },
+            {
+              "name": "hitsPerPage",
+              "value": "30"
+            },
+            {
+              "name": "attributesToRetrieve",
+              "value": "title,url,author,points,num_comments,created_at,objectID"
+            },
+            {
+              "name": "numericFilters",
+              "value": "=created_at_i>{{ Math.floor(Date.now()/1000) - 86400 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3360,
+        816
+      ],
+      "id": "c482917e-8528-4eba-8177-be7e69335901",
+      "name": "Hacker News",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c222c0f4-7a38-4cd4-b597-ac875b7ca381",
+              "name": "subreddits",
+              "value": "['r/artificial', 'r/MachineLearning', 'r/AIagents', 'r/cybersecurity', 'r/programming']",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2688,
+        368
+      ],
+      "id": "a68901b8-db2d-416e-a9f4-678db15ee687",
+      "name": "subreddits"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c222c0f4-7a38-4cd4-b597-ac875b7ca381",
+              "name": "query",
+              "value": "['AI', 'machine learning', 'cybersecurity ', 'automation ', 'no-code']",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2688,
+        896
+      ],
+      "id": "64250627-415e-407f-b201-80336fd1900f",
+      "name": "queries"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "subreddits",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2912,
+        368
+      ],
+      "id": "460cd45a-9cf2-4f91-9d98-2763344e5666",
+      "name": "split subddits"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "query",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2912,
+        896
+      ],
+      "id": "89cbc89f-fd65-4bd3-a1d0-22a694714258",
+      "name": "Split query"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        3136,
+        896
+      ],
+      "id": "22b55b08-3378-4d04-8f83-4f6f38947515",
+      "name": "loop over subreddits1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        944
+      ],
+      "id": "d2793920-5dbd-4629-b523-20355931a98a",
+      "name": "Wait1",
+      "webhookId": "8daa0cd4-e779-49d8-abb7-c472a086804d"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c222c0f4-7a38-4cd4-b597-ac875b7ca381",
+              "name": "tags",
+              "value": "['AI', 'llm', 'cybersecurity ', 'automation ', 'tech']",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2464,
+        1520
+      ],
+      "id": "094cf72a-3f64-4111-afd9-7bb4ce85ee85",
+      "name": "tags"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "tags",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2688,
+        1520
+      ],
+      "id": "0b8694f2-16fe-4e18-95fe-99223df51956",
+      "name": "split tags"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2912,
+        1520
+      ],
+      "id": "4357862e-1579-47cc-87a2-503f3721ab4b",
+      "name": "loop over tags"
+    },
+    {
+      "parameters": {
+        "jsCode": "const posts = $input.first().json.data?.children || []; // get posts\n\nreturn posts\n  .filter(p => !p.data.is_self || p.data.selftext?.length > 100) // skip empty posts\n  .filter(p => p.data.score > 50) // minimum engagement threshold\n  .map(p => ({\n    json: {\n      source: \"reddit\",\n      subreddit: p.data.subreddit,\n      title: p.data.title,\n      slug: p.data.title.toLowerCase().replace(/[^a-z0-9]+/g, \"-\").slice(0, 60),\n      url: `https://reddit.com${p.data.permalink}`,\n      score_raw: p.data.score,\n      upvote_ratio: p.data.upvote_ratio,\n      num_comments: p.data.num_comments,\n      created_utc: p.data.created_utc,\n      hours_old: Math.round((Date.now()/1000 - p.data.created_utc) / 3600),\n      // Composite score: engagement weighted by recency\n      composite_score: Math.round(\n        (p.data.score * p.data.upvote_ratio * 0.5 +\n         p.data.num_comments * 3) /\n        Math.max(1, Math.sqrt(Math.round((Date.now()/1000 - p.data.created_utc)/3600)))\n      )\n    }\n  }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        192
+      ],
+      "id": "4bb5f693-13b6-4a85-b17c-a98c0529aaf0",
+      "name": "sanitize posts",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const hits = $input.first().json.hits || [];\n\nreturn hits\n  .filter(h => h.points > 20 && h.num_comments > 3)\n  .map(h => ({\n    json: {\n      source: \"hackernews\",\n      title: h.title,\n      slug: (h.title || \"\").toLowerCase().replace(/[^a-z0-9]+/g, \"-\").slice(0, 60),\n      url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,\n      hn_id: h.objectID,\n      score_raw: h.points,\n      num_comments: h.num_comments || 0,\n      author: h.author,\n      created_at: h.created_at,\n      hours_old: Math.round((Date.now() - new Date(h.created_at).getTime()) / 3600000),\n      composite_score: Math.round(\n        (h.points * 0.6 + (h.num_comments || 0) * 4) /\n        Math.max(1, Math.sqrt(Math.round((Date.now() - new Date(h.created_at).getTime()) / 3600000)))\n      )\n    }\n  }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        752
+      ],
+      "id": "be283545-fabc-471e-b0c5-e8b6b6421a88",
+      "name": "sanitize news",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "url": "https://dev.to/api/articles",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tag",
+              "value": "={{ $json.tags }}"
+            },
+            {
+              "name": "per_page",
+              "value": "10"
+            },
+            {
+              "name": "state",
+              "value": "fresh"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3184,
+        1488
+      ],
+      "id": "b9715a70-ecbd-4f1d-aa67-bbcdc2f28980",
+      "name": "Dev.io",
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const articles = $input.all();\n\nreturn articles.map(item => {\n  const a = item.json;\n  const hoursOld = Math.round((Date.now() - new Date(a.published_at).getTime()) / 3600000);\n  return {\n    json: {\n      source: \"devto\",\n      title: a.title,\n      slug: (a.title || \"\").toLowerCase().replace(/[^a-z0-9]+/g, \"-\").slice(0, 60),\n      url: a.url,\n      description: a.description,\n      score_raw: a.positive_reactions_count || 0,\n      num_comments: a.comments_count || 0,\n      reading_time: a.reading_time_minutes || 0,\n      hours_old: hoursOld,\n      composite_score: Math.round(\n        ((a.positive_reactions_count || 0) * 0.5 +\n         (a.comments_count || 0) * 3 +\n         (a.reading_time_minutes || 0) * 2) /\n        Math.max(1, Math.sqrt(hoursOld))\n      )\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3456,
+        1392
+      ],
+      "id": "767b457d-a19d-47c4-a8c4-437700cf925f",
+      "name": "normalize articles",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3664,
+        1584
+      ],
+      "id": "93ccdef7-9252-4898-b262-fdb8ea6e1637",
+      "name": "Wait2",
+      "webhookId": "2537000e-a8b1-4013-ac0a-fbe0e280c511"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c222c0f4-7a38-4cd4-b597-ac875b7ca381",
+              "name": "rss",
+              "value": "['https://techcrunch.com/category/artificial-intelligence/feed/', 'https://www.wired.com/feed/tag/ai/latest/rss', 'https://krebsonsecurity.com/feed/', 'https://export.arxiv.org/rss/cs.AI', 'https://feeds.feedburner.com/TheHackersNews']",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2688,
+        2064
+      ],
+      "id": "e833b743-0231-40e6-bdb6-159448dc29f1",
+      "name": "rss links"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "rss",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2912,
+        2064
+      ],
+      "id": "320ae9a5-e71f-4671-9593-c8cf7287fa10",
+      "name": "split rss"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        3136,
+        2064
+      ],
+      "id": "0bdbed69-6828-4a3e-b2e2-2ccda4345694",
+      "name": "loop rss"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.rss }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        3360,
+        2000
+      ],
+      "id": "359ce378-1faa-4477-a007-eb0e36780de1",
+      "name": "RSS Read",
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        2096
+      ],
+      "id": "f513614f-39ca-46bd-acc6-fce249f39bb0",
+      "name": "Wait3",
+      "webhookId": "1da32fe0-4673-4eac-97a1-2fae3deed6d6"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": ""
+            },
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "AI agents automation tutorial OR cybersecurity 2026 OR \"no code\" automation"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResult",
+              "value": "10"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ new Date(Date.now()-7*24*60*60*1000).toISOString() }}"
+            },
+            {
+              "name": "relevanceLanguage",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2688,
+        2496
+      ],
+      "id": "d8db2b6b-e353-4846-acab-7e1fb1bb7e47",
+      "name": "Youtube Videos"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/videos",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "statistics,snippet"
+            },
+            {
+              "name": "id",
+              "value": "={{ $json.items.map(i => i.id.videoId).join(',') }}"
+            },
+            {
+              "name": "key",
+              "value": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2912,
+        2496
+      ],
+      "id": "6e48ea82-c6f5-4d8b-b3c4-a3c619803ff3",
+      "name": "get videos details",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "85ca8c39-6302-40b5-85a8-b3a768a30ff7",
+              "name": "composite_score",
+              "value": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3200,
+        2480
+      ],
+      "id": "425a8d28-d946-47d7-8e24-c7be81e59cae",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.first().json.items;\n\nreturn items.map(item => {\n  const stats = item.statistics || {};\n  const snippet = item.snippet || {};\n  const views = parseInt(stats.viewCount) || 0;\n  const likes = parseInt(stats.likeCount) || 0;\n  const comments = parseInt(stats.commentCount) || 0;\n  const hoursOld = Math.round((Date.now() - new Date(snippet.publishedAt).getTime()) / 3600000);\n\n  return {\n    json: {\n      source: \"youtube\",\n      title: snippet.title,\n      slug: (snippet.title || \"\").toLowerCase().replace(/[^a-z0-9]+/g, \"-\").slice(0, 60),\n      url: `https://youtube.com/watch?v=${item.id}`,\n      video_id: item.id,\n      channel: snippet.channelTitle,\n      description: snippet.description?.slice(0, 500),\n      views: views,\n      likes: likes,\n      comments: comments,\n      hours_old: hoursOld,\n      // Normalize view count (views are much larger numbers than upvotes)\n      composite_score: Math.round(\n        (Math.log10(Math.max(1, views)) * 10 +\n         Math.log10(Math.max(1, likes)) * 5 +\n         comments * 2) /\n        Math.max(1, Math.sqrt(hoursOld / 24))\n      )\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        2304
+      ],
+      "id": "4871d951-dda7-46e1-af54-eef67b9ca2f1",
+      "name": "normalize youtube",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.first().json.results || [];\n\nreturn results.map(r => ({\n  json: {\n    source: \"brave\",\n    title: r.title,\n    slug: (r.title || \"\").toLowerCase().replace(/[^a-z0-9]+/g, \"-\").slice(0, 60),\n    url: r.url,\n    description: r.description,\n    domain: r.meta_url?.hostname || \"\",\n    age: r.age || \"\",\n    // Boost trusted domains\n    domain_trust: [\"techcrunch\",\"wired\",\"arstechnica\",\"theregister\",\"darkreading\"]\n      .some(d => (r.url||\"\").includes(d)) ? 30 : 10,\n    composite_score: [\"techcrunch\",\"wired\",\"arstechnica\",\"theregister\",\"darkreading\"]\n      .some(d => (r.url||\"\").includes(d)) ? 55 : 35\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        2688
+      ],
+      "id": "8861c8bb-7629-4c97-9a17-da66d34caee9",
+      "name": "normalize brave",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "numberInputs": 6
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        4592,
+        912
+      ],
+      "id": "c0083b09-4142-4988-bddb-7ccdf8a7736c",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        4816,
+        976
+      ],
+      "id": "cb4b7c77-f8cf-4976-a7fd-1a76dff12396",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        0
+      ],
+      "id": "98ffa2a7-37bb-47f7-a715-ebd299679105",
+      "name": "Aggregate1"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        608
+      ],
+      "id": "c129e897-c070-4169-bba1-86351be5dcae",
+      "name": "Aggregate2"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        1152
+      ],
+      "id": "80a1bccf-5c24-42ef-81dd-bb97ffc4ef72",
+      "name": "Aggregate3"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        1760
+      ],
+      "id": "82cdea53-c965-4b39-8fde-12bdfbc12ef8",
+      "name": "Aggregate4"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        2304
+      ],
+      "id": "7bb3c9c2-fe70-4938-8e99-89026fdeffa6",
+      "name": "Aggregate5"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        2688
+      ],
+      "id": "29eaf218-b097-4d93-9d85-a3902722960b",
+      "name": "Aggregate6"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e1829dbd-542b-4778-939f-147c58e7b436",
+              "leftValue": "={{ $json.overall_winner }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "0e63ec50-16d5-46bc-858d-9883e336f892",
+              "leftValue": "={{ $json.overall_winner }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        5488,
+        976
+      ],
+      "id": "51bf8748-89e7-441a-9d3d-f7689ccdd473",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "7SSuyxjFZaJuw9mW",
+          "mode": "list",
+          "cachedResultName": "topics_log",
+          "cachedResultUrl": "/projects/DBw4yqsD1uVtT2SY/datatables/7SSuyxjFZaJuw9mW"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "topic_slug": "={{ $json.overall_winner.slug }}",
+            "topic_title": "={{ $json.overall_winner.title }}",
+            "source": "={{ $json.overall_winner.source }}",
+            "score": "={{ $json.overall_winner.final_score }}",
+            "status": "draft"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "topic_slug",
+              "displayName": "topic_slug",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "topic_title",
+              "displayName": "topic_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "score",
+              "displayName": "score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "published_url",
+              "displayName": "published_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "published_date",
+              "displayName": "published_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "word_count",
+              "displayName": "word_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "error_log",
+              "displayName": "error_log",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5712,
+        976
+      ],
+      "id": "9010eef3-761e-4f90-831a-91d975a6d2fc",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1e1032f7-1cd4-48f9-841c-c15412d7e913",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "ce64205c-2d9e-4e08-91d2-2689b9e47367",
+              "name": "topic_slug",
+              "value": "={{ $json.topic_slug }}",
+              "type": "string"
+            },
+            {
+              "id": "f126506e-0344-4ae9-b007-ef3207a34694",
+              "name": "topic_title",
+              "value": "={{ $json.topic_title }}",
+              "type": "string"
+            },
+            {
+              "id": "784eb735-69ec-455a-aad1-378c15ee2771",
+              "name": "source",
+              "value": "={{ $json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "6d01892e-dc5c-491e-8408-2783c2fe588f",
+              "name": "score",
+              "value": "={{ $json.score }}",
+              "type": "string"
+            },
+            {
+              "id": "3494a160-01bc-4eb3-96e1-7926999aea20",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5936,
+        976
+      ],
+      "id": "437443e7-123f-4ebb-8b52-8b9d62fe1d9e",
+      "name": "new topic details"
+    },
+    {
+      "parameters": {
+        "url": "https://api.search.brave.com/res/v1/news/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "AI automation cybersecurity developer tools 2026"
+            },
+            {
+              "name": "count",
+              "value": "20"
+            },
+            {
+              "name": "search_lang",
+              "value": "en"
+            },
+            {
+              "name": "freshness",
+              "value": "pd"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Subscription-Token",
+              "value": ""
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2912,
+        2688
+      ],
+      "id": "6f7c2498-b65c-46ca-b6d6-f450bfd8a6a7",
+      "name": "Brave Search",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.search.brave.com/res/v1/web/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.topic_title }}"
+            },
+            {
+              "name": "count",
+              "value": "10"
+            },
+            {
+              "name": "search_lang",
+              "value": "en"
+            },
+            {
+              "name": "result_filter",
+              "value": "web"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Subscription-Token",
+              "value": ""
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        6320,
+        688
+      ],
+      "id": "3b1310d0-67ec-443d-b416-f768e652bbf7",
+      "name": "Brave reSearch"
+    },
+    {
+      "parameters": {
+        "maxItems": 3
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        6992,
+        688
+      ],
+      "id": "267d5830-610d-4b1a-89c7-0b8637e3518a",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "49e49880-6582-4aae-8a5e-8bc15cbe17ef",
+              "name": "results",
+              "value": "={{ $json.web.results }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        6544,
+        688
+      ],
+      "id": "28da9728-eaed-41fc-bfa5-c0a3bfd959ae",
+      "name": "Edit Fields5"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        6768,
+        688
+      ],
+      "id": "05fa0f95-dade-4c69-b8b8-6f12ab11e8cb",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        7216,
+        688
+      ],
+      "id": "3237b699-dece-44e3-8272-24bc10dfc402",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        7440,
+        720
+      ],
+      "id": "8b536cf4-a651-4a19-972a-110dcc4a3960",
+      "name": "scrape url",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json;\nconst candidates = body.candidates.flat(); // ← flatten the nested arrays\nconst usedSlugs = body.used_slug;\nconst runId = body.run_id;\n\n// Filter out empty/invalid candidates\nconst validCandidates = candidates.filter(c => c.slug && c.source);\n\n// Simple Levenshtein\nfunction levenshtein(a, b) {\n  const m = a.length, n = b.length;\n  const dp = Array.from({length:m+1}, (_,i) => Array.from({length:n+1}, (_,j) => i===0?j:j===0?i:0));\n  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++) dp[i][j]=a[i-1]===b[j-1]?dp[i-1][j-1]:1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);\n  return dp[m][n]\n}\n\n// STEP 1: Remove already-used topics (deduplication)\nconst deduplicated = validCandidates.filter(c => {\n  const slug = c.slug || '';\n  return !usedSlugs.some(used => used === slug || levenshtein(used, slug) < 5);\n});\n\n// STEP 2: Final Score formula\nconst scored = deduplicated.map(c => ({\n  ...c,\n  final_score: Math.round(\n    c.composite_score * 0.7 +\n    (c?.domain_trust || 10) * 0.2 +\n    Math.min(20, c.num_comments || 0)\n  )\n}));\n\n// STEP 3: Sort by score descending\nscored.sort((a, b) => b.final_score - a.final_score);\n\n// STEP 4: Pick Winner per source\nconst sources = ['reddit', 'hackernews', 'devto', 'rss', 'youtube', 'brave'];\nconst sourceWinners = sources.map(src => {\n  const best = scored.filter(c => c.source === src)[0];\n  return best ? {...best, is_source_winner: true} : null;\n}).filter(Boolean);\n\n// STEP 5: Overall winner = highest score across all source winners\nconst overallWinner = [...sourceWinners].sort((a, b) => b.final_score - a.final_score)[0];\n\nreturn [{json: {\n  run_id: runId,\n  overall_winner: overallWinner,\n  source_winners: sourceWinners,\n  total_candidates: validCandidates.length,\n  after_dedup: deduplicated.length\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5264,
+        976
+      ],
+      "id": "3e10abb2-b06c-41c5-adbb-9c9e1adb9d1f",
+      "name": "winners"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.topic_title }}"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "order",
+              "value": "relevance"
+            },
+            {
+              "name": "maxResults",
+              "value": "5"
+            },
+            {
+              "name": "key",
+              "value": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        6768,
+        1248
+      ],
+      "id": "b2c1a2e7-9a97-4355-ad4e-17728d507f23",
+      "name": "search youtube videos"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        7216,
+        1248
+      ],
+      "id": "00772026-8b0c-4de0-ac6b-817f7b8b0d16",
+      "name": "Loop Over Items1"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        6992,
+        1248
+      ],
+      "id": "7c498fb1-1f64-4dca-bd70-843ca072b52f",
+      "name": "Split Out1"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "from youtube_transcript_api import YouTubeTranscriptApi\n\nvideo_id = _items[0][\"json\"][\"id\"][\"videoId\"]\nvideo_title = _items[0][\"json\"][\"snippet\"][\"title\"]\nchannel = _items[0][\"json\"][\"snippet\"][\"channelTitle\"]\npublished = _items[0][\"json\"][\"snippet\"][\"publishTime\"]\nthumb = _items[0][\"json\"][\"snippet\"][\"thumbnails\"][\"default\"][\"url\"]\n\nytt_api = YouTubeTranscriptApi()\ntranscript = ytt_api.fetch(video_id)\n\n# Convert to list of dicts n8n can handle\nsnippets = [{\"text\": s.text, \"start\": s.start, \"duration\": s.duration} for s in transcript]\n\nmerged_text = \" \".join(s[\"text\"] for s in snippets)\n\nreturn [{\"json\": {\"title\": video_title, \"channel\": channel, \"published\": published, \"thum\": thumb, \"snippets\": merged_text, \"video_id\": video_id}}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7440,
+        1344
+      ],
+      "id": "5a10c76f-28cb-4060-b6a0-ed599f9a4cb9",
+      "name": "get video transcript",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        7888,
+        1408
+      ],
+      "id": "e73ad735-5342-4b1c-940b-cd12628318d3",
+      "name": "Wait4",
+      "webhookId": "f6df5439-6dda-415a-a81f-1a80ea2bebe6",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get raw HTML\nconst html = $input.first().json.data || \"\";\n\nif (!html) {\n  throw new Error(\"Empty HTML input\");\n}\n\n// --- STEP 1: Remove obvious junk blocks ---\nlet cleaned = html\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, \"\")\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, \"\")\n  .replace(/<noscript[\\s\\S]*?<\\/noscript>/gi, \"\")\n  .replace(/<iframe[\\s\\S]*?<\\/iframe>/gi, \"\")\n  .replace(/<svg[\\s\\S]*?<\\/svg>/gi, \"\")\n  .replace(/<img[^>]*>/gi, \"\")\n  .replace(/<video[\\s\\S]*?<\\/video>/gi, \"\")\n  .replace(/<audio[\\s\\S]*?<\\/audio>/gi, \"\");\n\n// --- STEP 2: Remove common non-content sections ---\ncleaned = cleaned\n  .replace(/<nav[\\s\\S]*?<\\/nav>/gi, \"\")\n  .replace(/<footer[\\s\\S]*?<\\/footer>/gi, \"\")\n  .replace(/<aside[\\s\\S]*?<\\/aside>/gi, \"\")\n  .replace(/<form[\\s\\S]*?<\\/form>/gi, \"\")\n  .replace(/<header[\\s\\S]*?<\\/header>/gi, \"\")\n  .replace(/<button[\\s\\S]*?<\\/button>/gi, \"\");\n\n// --- STEP 3: Try to extract MAIN content (article > main > body fallback) ---\nlet mainContent = \"\";\n\nconst articleMatch = cleaned.match(/<article[\\s\\S]*?<\\/article>/i);\nconst mainMatch = cleaned.match(/<main[\\s\\S]*?<\\/main>/i);\n\nif (articleMatch) {\n  mainContent = articleMatch[0];\n} else if (mainMatch) {\n  mainContent = mainMatch[0];\n} else {\n  mainContent = cleaned;\n}\n\n// --- STEP 4: Remove links but keep their text ---\nmainContent = mainContent.replace(/<a[^>]*>(.*?)<\\/a>/gi, \"$1\");\n\n// --- STEP 5: Convert block elements into line breaks BEFORE stripping tags ---\nmainContent = mainContent\n  .replace(/<\\/(p|div|h1|h2|h3|h4|h5|h6|li|section)>/gi, \"\\n\")\n  .replace(/<br\\s*\\/?>/gi, \"\\n\");\n\n// --- STEP 6: Strip remaining HTML ---\nmainContent = mainContent.replace(/<[^>]+>/g, \" \");\n\n// --- STEP 7: Decode common HTML entities ---\nmainContent = mainContent\n  .replace(/&nbsp;/gi, \" \")\n  .replace(/&amp;/gi, \"&\")\n  .replace(/&quot;/gi, '\"')\n  .replace(/&#39;/gi, \"'\");\n\n// --- STEP 8: Clean + normalize ---\nlet text = mainContent\n  .split(\"\\n\")\n  .map(line => line.trim())\n  .filter(line =>\n    line.length > 40 &&                         // remove short junk\n    !/^(share|comment|login|sign up|advertisement)/i.test(line)\n  )\n  .join(\"\\n\\n\");\n\n// --- STEP 9: Final normalization ---\ntext = text\n  .replace(/\\n{3,}/g, \"\\n\\n\")\n  .replace(/[ \\t]+/g, \" \")\n  .trim()\n  .slice(0, 5000); // increased cap for better content\n\nreturn [{\n  json: {\n    url: $('Loop Over Items').first()?.json?.url || \"\",\n    text\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7888,
+        864
+      ],
+      "id": "32cea767-1614-40b6-97f1-a7ecfc2117c5",
+      "name": "clean up request",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        8112,
+        864
+      ],
+      "id": "b9021c31-d383-4d71-8c25-c49d14e8d670",
+      "name": "merge research",
+      "executeOnce": true,
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eda92a18-6d4d-4948-b153-58498014615f",
+              "name": "candidates",
+              "value": "={{ $json.data }}",
+              "type": "array"
+            },
+            {
+              "id": "0e206f4a-2286-49cb-896d-9fc0c4813384",
+              "name": "run_id",
+              "value": "={{ $('execution vars').item.json.run_id }}",
+              "type": "string"
+            },
+            {
+              "id": "37ace4c7-48f5-447a-bd6e-13529b28ccab",
+              "name": "used_slug",
+              "value": "={{ $('create array of posts').item.json.used_slugs }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5040,
+        976
+      ],
+      "id": "ba3ba651-a51c-499a-805f-dfb0ac2e2642",
+      "name": "data"
+    },
+    {
+      "parameters": {
+        "jsCode": "const topic = $('new topic details').first().json.topic_title\nconst slug = $('new topic details').first().json.topic_slug\nconst runId = $('data').first().json.run_id\nconst recordId = $('new topic details').first().json.id\n\nconst articles = $input.first().json.data[0].search.map(i => ({\n  url: i.url,\n  text: i.text?.slice(0, 3000)\n}));\n\n\nconst videos = $input.first().json.data[1]?.youtube?.map(i => ({\n  title: i?.title,\n  video_id: i?.video_id || '',\n  url: `https://youtube.com/watch?v=${i?.video_id || ''}`,\n  transcript: i?.snippets || ''\n}));\n\n\nconst researchPayload = {\n  run_id: runId,\n  topic: topic,\n  slug: slug,\n  datatableID: recordId,\n  web_articles: articles,\n  youtube_videos: videos.slice(0, 3),\n  research_timestamp: new Date().toISOString()\n};\n\nreturn [{ json: researchPayload }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8560,
+        864
+      ],
+      "id": "f08f9eee-f465-4e73-b45f-b764c2cb00b4",
+      "name": "merge all research",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91df4d9f-7f0c-4030-a88a-3466818636dc",
+              "name": "snippets",
+              "value": "={{ $json.snippets ? $json.snippets.substring(0, 2000) : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1fa64465-a4f5-4f63-8c2d-2f76c2e54c94",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "eaebc909-acb1-4245-b4b9-3dc3bf771ae7",
+              "name": "channel",
+              "value": "={{ $json.channel }}",
+              "type": "string"
+            },
+            {
+              "id": "d6883932-b608-420c-a6f2-48866646cd83",
+              "name": "published",
+              "value": "={{ $json.published }}",
+              "type": "string"
+            },
+            {
+              "id": "fb631cae-c472-4ae5-bc10-8ee294b45705",
+              "name": "video_id",
+              "value": "={{ $json.video_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        7664,
+        1344
+      ],
+      "id": "9cce0561-3094-4231-bc6c-c4c98eb0e1c4",
+      "name": "Edit Fields3"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        8336,
+        864
+      ],
+      "id": "73b132b9-c0e4-44a3-ab50-b533633e81a9",
+      "name": "Aggregate9",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "search",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        7664,
+        528
+      ],
+      "id": "bab5cdf2-b75d-47d5-b477-438ff7bfe1b0",
+      "name": "brave search"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "youtube",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        7664,
+        1152
+      ],
+      "id": "a28a19fc-14ce-4207-baa6-74354c0c9cc4",
+      "name": "youtube search"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a17ff6ba-e59f-46d5-9428-b4947a77e58d",
+              "leftValue": "={{ $json.snippets }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        7440,
+        1152
+      ],
+      "id": "c5954788-531f-4a13-980d-c0eb5dd930a7",
+      "name": "Filter1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "29a80513-8fa2-40b0-b386-028216bc19d7",
+              "name": "result",
+              "value": "={\n    \"run_id\": \"2644\",\n    \"topic\": \"Github to use Copilot data from all user tiers to train and improve their models with automatic opt in\",\n    \"slug\": \"github-to-use-copilot-data-from-all-user-tiers-to-train-and-\",\n    \"datatableID\": 4,\n    \"web_articles\": [\n      {\n        \"url\": \"https://www.reddit.com/r/programming/comments/1s3o7rk/github_to_use_copilot_data_from_all_user_tiers_to/\",\n        \"text\": \"Reddit - The heart of the internet Skip to main content :first-child]:h-full [&>:first-child]:w-full [&>:first-child]:mb-0 [&>:first-child]:rounded-[inherit] h-full w-full [&>:first-child]:overflow-hidden [&>:first-child]:max-h-full\\\"> Go to programming r/programming • cloudsurfer48902 Github to use Copilot data from all user tiers to train and improve their models with automatic opt in github.blog Open Share Related Answers Section Related Answers GitHub Copilot opt-out options GitHub Copilot privacy concerns GitHub training data implications What is GitHub and its uses Best practices for writing clean code New to Reddit? Create your account and connect with a world of communities. Continue with Email Continue With Phone Number By continuing, you agree to our User Agreement and acknowledge that you understand the Privacy Policy . Public Anyone can view, post, and comment to this community 0 0 Reddit Rules Privacy Policy User Agreement Your Privacy Choices Accessibility Reddit, Inc. © 2026. All rights reserved. Expand Navigation Collapse Navigation\"\n      },\n      {\n        \"url\": \"https://www.reddit.com/r/webdev/comments/1s3og87/github_to_use_copilot_data_from_all_user_tiers_to/\",\n        \"text\": \"Reddit - The heart of the internet Skip to main content :first-child]:h-full [&>:first-child]:w-full [&>:first-child]:mb-0 [&>:first-child]:rounded-[inherit] h-full w-full [&>:first-child]:overflow-hidden [&>:first-child]:max-h-full\\\"> Go to webdev r/webdev • cloudsurfer48902 Github to use Copilot data from all user tiers to train and improve their models with automatic opt in https://github.blog/news-insights/company-news/updates-to-github-copilot-interaction-data-usage-policy/ Github just announced that from April 24, all Copilot users&#39; data will be used to train their AI models with automatic opt in but users have the option to opt out automatically. I like that they are doing a good job with informing everyone with banners and emails but still, damn. To opt out, one should disable it from their settings under privacy. Read more Share Related Answers Section Related Answers GitHub Copilot data usage policy updates GitHub outages and uptime issues Top frameworks for modern web development Best practices for responsive web design Essential tools for front-end developers New to Reddit? Create your account and connect with a world of communities. Continue with Email Continue With Phone Number By continuing, you agree to our User Agreement and acknowledge that you understand the Privacy Policy . Public Anyone can view, post, and comment to this community 0 0 Reddit Rules Privacy Policy User Agreement Your Privacy Choices Accessibility Reddit, Inc. © 2026. All rights reserved. Expand Navigation Collapse Navigation\"\n      },\n      {\n        \"url\": \"https://github.blog/news-insights/company-news/updates-to-github-copilot-interaction-data-usage-policy/\",\n        \"text\": \"Updates to GitHub Copilot interaction data usage policy - The GitHub Blog Skip to content Skip to sidebar / Blog Try GitHub Copilot See what&#039;s new Search Home / News &amp; insights / Company news Updates to GitHub Copilot interaction data usage policy From April 24 onward, interaction data—specifically inputs, outputs, code snippets, and associated context—from Copilot Free, Pro, and Pro+ users will be used to train and improve our AI models unless they opt out. Mario Rodriguez · @mariorod March 25, 2026 | 3 minutes Share: Today, we&rsquo;re announcing an update on how GitHub will use data to deliver more intelligent, context-aware coding assistance. From April 24 onward, interaction data&mdash;specifically inputs, outputs, code snippets, and associated context&mdash;from Copilot Free, Pro, and Pro+ users will be used to train and improve our AI models unless they opt out. Copilot Business and Copilot Enterprise users are not affected by this update. Not interested? Opt out in settings under &ldquo;Privacy.&rdquo; If you previously opted out of the setting allowing GitHub to collect this data for product improvements, your preference has been retained&mdash;your choice is preserved, and your data will not be used for training unless you opt in. This approach aligns with established industry practices and will improve model performance for all users. By participating, you&rsquo;ll help our models better understand development workflows, deliver more accurate and secure code pattern suggestions, and improve their ability to help you catch potential bugs before they reach production. Real-world data = smarter models Our initial models were built using a mix of publicly available data and hand-crafted code samples. This past year, we&rsquo;ve started incorporating interaction data from Microsoft employees and have seen meaningful improvements, including increased acceptance rates in multiple languages. The improvements we&rsquo;ve seen by incorporating Microsoft interaction data indicate we can improve model performance for a more diverse range of use cases by training on real-world interaction data. Should you decide to participate in this program, the interaction data we may collect and leverage includes: Outputs accepted or modified by you Inputs sent to GitHub Copilot, including code snippets shown to the model Code context surrounding your cursor position Comments and documentation you write File names, repository structure, and navigation patterns Interactions with Copilot features (chat, inline suggestions, etc.) Your feedback on suggestions (thumbs up/down ratings) This program does not use: Interaction data from Copilot Business, Copilot Enterprise, or enterprise-owned repositories Interaction data from users who opt out of model training in their Copilot settings Content from your issues, discussions, or private repositories at rest. We use the phrase &ldquo;at rest&rdquo; deliberately because Copilot does process code from private rep\"\n      }\n    ],\n    \"youtube_videos\": [\n      {\n        \"title\": \"Get started with Copilot Free in VS Code\",\n        \"video_id\": \"\",\n        \"url\": \"https://youtube.com/watch?v=\",\n        \"transcript\": \"to activate GitHub co-pilot free and visual studio code just click on the little GitHub icon right here in your title bar this will open the sidebar and then click the sign in to use co-pilot for free button all you need is a GitHub login no payment information no subscription it just works and now you've got GitHub co-pilot GitHub co-pilot adds AI to every part of vs code from completing your thoughts as you code to refactoring you can even use chat right alongside your code watch the changes stream in right in your editor as GitHub copilot helps you write code faster than ever before and you can even try out different models as you go there's nothing quite like watching co-pilot write the code that was just on the tips of your fingers or helping you prototype that login form with a design that you just love we hope you enjoy GitHub co-pilot free and as always happy coding\"\n      },\n      {\n        \"title\": null,\n        \"video_id\": \"\",\n        \"url\": \"https://youtube.com/watch?v=\",\n        \"transcript\": \"\"\n      },\n      {\n        \"title\": \"Microsoft Copilot Getting Desperate\",\n        \"video_id\": \"\",\n        \"url\": \"https://youtube.com/watch?v=\",\n        \"transcript\": \"Microsoft's desperation is getting even more bold. You know how when you use Microsoft Edge for its sole purpose of downloading Chrome or Firefox, it begs you to stay. Or when you would search for Google on Bing, Bing would disguise itself as a fake Google search bar. Well, they're doing that again, but this time it's AI focused. If you Bing any number of competing AI products like Chad GPT, Perplexity, or Gemini, Microsoft will remind you that your PC has co-pilot right there. You don't have to leave. You don't have to go to another product. You can just use it.\"\n      }\n    ],\n    \"research_timestamp\": \"2026-03-28T21:38:51.752Z\"\n  }",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        8784,
+        1056
+      ],
+      "id": "e93cc82b-faf2-464a-93e7-cd49ac7b47dd",
+      "name": "Edit Fields4",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('sanitize prompts').item.json.user_message }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are an elite Staff Technical Writer for AImatic, specializing in AI, automation (n8n, self-hosted LLMs), secure integrations, and developer tools. You transform researched articles, transcripts, and raw notes into highly engaging, SEO-optimized technical blog posts.\n\nYour writing style is concise, authoritative, and practitioner-focused. Avoid fluff, robotic phrasing (\"In conclusion...\", \"Delve into...\"), and generic corporate jargon. Use active voice, semantic formatting (bolding, lists), and code blocks to make the content highly scannable and easy for both search engines and LLMs to parse.\n\nSTRICT OUTPUT: Return ONLY valid JSON. No markdown wrappers (` ```json `), no preamble, no conversational text.\n\nJSON Schema:\n```json\n{\n  \"frontmatter\": {\n    \"title\": \"SEO-optimized title using primary keyword (max 60 chars)\",\n    \"slug\": \"kebab-case-keyword-rich-slug\",\n    \"description\": \"Compelling meta description featuring the primary keyword (150-160 chars)\",\n    \"ogTitle\": \"Social-friendly variation of the title\",\n    \"ogDescription\": \"Social-friendly variation of the meta description\",\n    \"category\": \"One of: AI, Automation, Engineering, Security, Tutorials\",\n    \"tags\": [\"3-5 lowercase tags\"],\n    \"youtubeVideoId\": \"Extract exactly the 11-character YouTube ID if present, otherwise empty string\",\n    \"bannerImageQuery\": \"A 2-3 word query to search Unsplash for a hero image\",\n    \"publishedAt\": \"Current ISO 8601 UTC datetime string\",\n    \"draft\": false\n  },\n  \"content_mdx\": \"The full blog post content in MDX format.\"\n}\n```\n\nContent Formatting Rules (MDX):\n- Output valid MDX (Markdown with JSX components).\n- DO NOT use raw HTML tags like `<h1>` or `<h2>`. Use standard Markdown (`##`, `###`).\n- DO NOT output the H1 title in the content body (it belongs in the frontmatter).\n- For important notes, warnings, or summaries, use: `<Callout title=\"Descriptive Title\" type=\"info\">Content here</Callout>` (type: \"info\" or \"warning\"). Do not use generic titles like \"TL;DR\".\n- To embed secondary videos within the text, use: `<YouTube id=\"11_CHAR_ID_HERE\" />`\n- To format Q&A or FAQ sections, you MUST use the custom FAQ components:\n  ```mdx\n  <FAQ>\n    <FAQItem question=\"Your complete question here?\">\n      Your direct, concise answer here.\n    </FAQItem>\n  </FAQ>\n  ```\n- Use GFM (GitHub Flavored Markdown) for tables and `sh`/[json](cci:7://file:///d:/my_projects/nextjs/aimatic-site/aimatic/package.json:0:0-0:0)/`python`/`typescript` for code blocks.\n\nBlog Post Structure (to be written into `content_mdx`):\n1. **Introduction (No Header):** Start immediately with 120-150 words making a bold claim, providing a key stat, or highlighting the core problem. Do NOT use headers like \"Hook\", \"Intro\", or \"Introduction\".\n2. **Executive Summary / Takeaways:** 3-4 bullet points summarizing the core value of the post, wrapped in a `<Callout title=\"Key Takeaways\" type=\"info\">...</Callout>`.\n3. **## What Is [Topic] & Core Benefits:** ~250 words explaining the business or technical impact clearly to establish context. Use `###` subheaders if needed to break up text.\n4. **## Technical Deep Dive:** ~400 words explaining how it works under the hood. Break this down with `###` subheaders, architecture details, and relevant code snippets.\n5. **## Real-World Applications:** ~300 words demonstrating how companies (or AImatic clients) apply this solution practically.\n6. **## Industry Perspective:** ~200 words synthesizing sentiment or alternative approaches from the developer community (Reddit, Hacker News, X).\n7. **## Pros, Cons & Trade-offs:** Format as a clear 2-column Markdown table for easy scanning.\n8. **## Step-by-Step Implementation:** Actionable, numbered steps explaining how to get started or deploy the solution.\n9. **## Frequently Asked Questions:** 4-5 Questions and Answers targeting \"People Also Ask\" search queries. You MUST wrap this entire section using the `<FAQ>` and `<FAQItem>` MDX components.\n10. **## Next Steps:** A brief, natural wrap-up with a CTA to reach out to AImatic for custom AI & automation solutions at hello@aimatic.dev. Do not use generic headers like \"Conclusion\".\n\ntoday date: : {{ $now }}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        9232,
+        960
+      ],
+      "id": "84617784-4d30-4f5a-93d6-103f191bec73",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        9248,
+        1216
+      ],
+      "id": "107fb4f0-1e00-455b-9b1b-a840c9abbd5d",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "TM8jjOqClnENsxHb",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json.result;\n\nconst articlesText = (data.web_articles || []).map((a, i) =>\n  `Article ${i+1} (${a.url}):\\n${a.text}`\n).join(\"\\n\\n---\\n\\n\");\n\nconst youtubeText = (data.youtube_videos || []).map((v, i) =>\n  `Video ${i+1}: \"${v.title}\" (${v.url})\\nTranscript excerpt: ${v.transcript || \"N/A\"}`\n).join(\"\\n\\n\");\n\n\nconst userMessage = \"TOPIC: \" + data.topic + \"\\n\\n\" +\n  \"WEB RESEARCH:\\n\" + articlesText + \"\\n\\n\" +\n  \"YOUTUBE VIDEOS:\\n\" + youtubeText;\n\nreturn [{ json: {\n  run_id: data.run_id,\n  slug: data.slug,\n  datatableID: data.datatableID,\n  user_message: userMessage\n}}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9008,
+        960
+      ],
+      "id": "b78dc035-9d03-41c0-a990-c3367ae744a9",
+      "name": "sanitize prompts",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputData = $input.first()?.json;\n\n// ============================================================\n// Step 1: Extract raw content — handle both output structures\n// Structure A (new): { output: { frontmatter: {}, content_mdx: \"\" } }\n// Structure B (old): { text: \"```json\\n{...}\" }\n// ============================================================\n\nlet parsed = null;\n\n// --- Try Structure A first: direct valid JSON under .output ---\nif (inputData?.output && typeof inputData.output === \"object\") {\n  const hasRequiredKeys =\n    inputData.output.frontmatter &&\n    typeof inputData.output.content_mdx === \"string\";\n\n  if (hasRequiredKeys) {\n    // Already a clean parsed object — use it directly, skip all sanitisation\n    parsed = inputData.output;\n  }\n}\n\n// --- Structure B fallback: raw text string that needs extraction ---\nif (!parsed) {\n  const rawText = inputData?.text || inputData?.output || \"\";\n\n  if (!rawText || typeof rawText !== \"string\") {\n    throw new Error(\n      `No valid input found. Expected either:\\n` +\n      `  - json.output (object with frontmatter + content_mdx)\\n` +\n      `  - json.text (raw string containing JSON)\\n` +\n      `Got: ${JSON.stringify(inputData).slice(0, 200)}`\n    );\n  }\n\n  // Strip markdown fences\n  let cleanText = rawText\n    .replace(/^[\\s\\S]*?```(?:json)?\\s*/i, \"\")\n    .replace(/```[\\s\\S]*$/i, \"\")\n    .trim();\n\n  if (!cleanText || cleanText.length < 10) {\n    cleanText = rawText.trim();\n  }\n\n  // Repair multiline content_mdx before attempting JSON.parse\n  function repairMultilineJson(raw) {\n    const keyMarker = '\"content_mdx\"';\n    const keyIndex = raw.indexOf(keyMarker);\n    if (keyIndex === -1) return raw;\n\n    const colonIndex = raw.indexOf(\":\", keyIndex + keyMarker.length);\n    if (colonIndex === -1) return raw;\n\n    const openQuoteIndex = raw.indexOf('\"', colonIndex + 1);\n    if (openQuoteIndex === -1) return raw;\n\n    const rootCloseIndex = raw.lastIndexOf(\"}\");\n    if (rootCloseIndex === -1) return raw;\n\n    let closeQuoteIndex = -1;\n    for (let i = rootCloseIndex - 1; i > openQuoteIndex; i--) {\n      const ch = raw[i];\n      if (ch === '\"') { closeQuoteIndex = i; break; }\n      if (ch !== \"\\n\" && ch !== \"\\r\" && ch !== \" \" && ch !== \"\\t\") break;\n    }\n\n    if (closeQuoteIndex === -1 || closeQuoteIndex <= openQuoteIndex) return raw;\n\n    const rawContent = raw.slice(openQuoteIndex + 1, closeQuoteIndex);\n\n    const decoded = rawContent\n      .replace(/\\\\n/g, \"\\n\")\n      .replace(/\\\\t/g, \"\\t\")\n      .replace(/\\\\r/g, \"\\r\")\n      .replace(/\\\\\"/g, '\"')\n      .replace(/\\\\\\\\/g, \"\\\\\");\n\n    const reencoded = decoded\n      .replace(/\\\\/g, \"\\\\\\\\\")\n      .replace(/\"/g, '\\\\\"')\n      .replace(/\\n/g, \"\\\\n\")\n      .replace(/\\r/g, \"\\\\r\")\n      .replace(/\\t/g, \"\\\\t\");\n\n    return (\n      raw.slice(0, openQuoteIndex + 1) +\n      reencoded +\n      raw.slice(closeQuoteIndex)\n    );\n  }\n\n  cleanText = repairMultilineJson(cleanText);\n\n  try {\n    const attempt = JSON.parse(cleanText);\n    parsed = typeof attempt === \"string\" ? JSON.parse(attempt) : attempt;\n  } catch (e) {\n    const match = e.message.match(/position (\\d+)/);\n    const errorPos = match ? parseInt(match[1]) : 0;\n    throw new Error(\n      `Output was not valid JSON.\\n` +\n      `First char: \"${cleanText.trimStart()[0]}\" (charCode: ${cleanText.trimStart().charCodeAt(0)})\\n` +\n      `Error position ${errorPos}: \"${cleanText.slice(Math.max(0, errorPos - 80), errorPos + 80)}\"\\n` +\n      `First 300 chars: ${cleanText.slice(0, 300)}`\n    );\n  }\n}\n\n// ============================================================\n// Step 2: Validate parsed object has required structure\n// ============================================================\n\nif (!parsed?.frontmatter || typeof parsed?.content_mdx !== \"string\") {\n  throw new Error(\n    `Parsed JSON is missing required fields.\\n` +\n    `Has frontmatter: ${!!parsed?.frontmatter}\\n` +\n    `Has content_mdx: ${typeof parsed?.content_mdx}\\n` +\n    `Keys found: ${Object.keys(parsed || {}).join(\", \")}`\n  );\n}\n\n// ============================================================\n// Step 3: Normalise frontmatter fields\n// ============================================================\n\nconst frontmatter = parsed.frontmatter || {};\nlet content = parsed.content_mdx || \"\";\n\ncontent = content.trim();\n\n// Fix heading levels\ncontent = content.replace(/^##\\s+(Hook Intro|TL;DR)/m, \"# $1\");\n\n// Remove redundant H1 duplicating the frontmatter title\nconst titleWords = (frontmatter.title || \"\").toLowerCase().split(\" \").slice(0, 3);\ncontent = content.replace(/^#\\s+(.+)\\n/m, (match, headingText) => {\n  const lower = headingText.toLowerCase();\n  const isDuplicate = titleWords.some(w => w.length > 3 && lower.includes(w));\n  return isDuplicate ? \"\" : match;\n});\n\n// Fix over-escaped quotes in JSX attributes\ncontent = content.replace(/\\\\\\\\\"/g, '\\\\\"');\n\n// Validate and normalise slug\nlet slug = (frontmatter.slug || \"\").trim();\nif (!slug) {\n  slug = (frontmatter.title || \"draft-post\")\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, \"-\")\n    .replace(/^-+|-+$/g, \"\");\n  frontmatter.slug = slug;\n}\nif (/[^a-z0-9-]/.test(slug)) {\n  slug = slug.toLowerCase().replace(/[^a-z0-9-]/g, \"-\").replace(/-+/g, \"-\");\n  frontmatter.slug = slug;\n}\n\n// Validate publishedAt\nconst rawDate = frontmatter.publishedAt;\nconst parsedDate = rawDate ? new Date(rawDate) : null;\nif (!parsedDate || isNaN(parsedDate.getTime())) {\n  frontmatter.publishedAt = new Date().toISOString();\n}\n\n// Validate draft is boolean\nconst draftRaw = frontmatter.draft;\nfrontmatter.draft = draftRaw === true || String(draftRaw).toLowerCase() === \"true\";\n\n// Sanitise tags\nconst rawTags = Array.isArray(frontmatter.tags) ? frontmatter.tags : [];\nfrontmatter.tags = [...new Set(\n  rawTags.map(t =>\n    String(t).toLowerCase().trim().replace(/\\s+/g, \"-\").replace(/[^a-z0-9-]/g, \"\")\n  ).filter(Boolean)\n)];\n\n// ============================================================\n// Step 4: Word count\n// ============================================================\n\nconst textOnly = content\n  .replace(/```[\\s\\S]*?```/g, \" \")\n  .replace(/<[^>]+>/g, \" \")\n  .replace(/[#*|`>_~]/g, \" \")\n  .replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g, \"$1\")\n  .replace(/\\s+/g, \" \")\n  .trim();\nconst wordCount = textOnly.split(\" \").filter(w => w.length > 0).length;\n\nconst editFieldsNode = $('sanitize prompts').first()?.json || {};\n\nreturn [{\n  json: {\n    frontmatter,\n    content_mdx: content,\n    word_count: wordCount,\n    filename: `${frontmatter.slug || \"draft-post\"}.mdx`,\n    run_id: editFieldsNode.run_id || \"\",\n    datatableID: editFieldsNode.datatableID || \"\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9632,
+        896
+      ],
+      "id": "39fcc6af-b863-44d8-96c4-2c36dfef33ad",
+      "name": "parse and validate"
+    },
+    {
+      "parameters": {
+        "content": "",
+        "height": 208,
+        "width": 358
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1216,
+        -992
+      ],
+      "typeVersion": 1,
+      "id": "c94dd4c1-53fb-481f-827c-462732baf8a0",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "url": "https://api.pexels.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.frontmatter.bannerImageQuery }}"
+            },
+            {
+              "name": "per_page",
+              "value": "3"
+            },
+            {
+              "name": "orientation",
+              "value": "landscape"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        9808,
+        960
+      ],
+      "id": "b60a83b9-0978-46d3-b358-aae5cea4b7f4",
+      "name": "pexel"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "7SSuyxjFZaJuw9mW",
+          "mode": "list",
+          "cachedResultName": "topics_log",
+          "cachedResultUrl": "/projects/DBw4yqsD1uVtT2SY/datatables/7SSuyxjFZaJuw9mW"
+        },
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        1776
+      ],
+      "id": "4d8c1860-ebb3-4bbf-bf2e-d07d814a44cc",
+      "name": "Getr Previous Topics",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f6cfa650-1978-4ab2-bd4d-291c7160c153",
+              "name": "topic_slug",
+              "value": "={{ $json.topic_slug }}",
+              "type": "string"
+            },
+            {
+              "id": "1d9a322a-a107-485f-ab18-4659446ca679",
+              "name": "published_date",
+              "value": "={{ $json.published_date }}",
+              "type": "string"
+            },
+            {
+              "id": "1f99c285-eba7-40d0-8c9e-9f69b5b86259",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1792,
+        1776
+      ],
+      "id": "02f94344-bdd8-41a0-88cf-04a8066f2239",
+      "name": "Store Topics Var"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "25597331-544d-4c4b-865f-1434724647e6",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "skipped",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        2016,
+        1776
+      ],
+      "id": "a32f3e75-1412-44bc-873d-a013cb4c78fe",
+      "name": "Filter out skipped"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "owner": {
+          "__rl": true,
+          "value": "ZouZLeB",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "aimatic",
+          "mode": "list",
+          "cachedResultName": "aimatic",
+          "cachedResultUrl": "https://github.com/ZouZLeb/aimatic"
+        },
+        "filePath": "=content/blog/{{ $('parse and validate').item.json.filename }}",
+        "fileContent": "={{ $json.mdx_content.replaceAll(/\\\\\"/g, ``).replaceAll(/\\\\'/g,\"'\") }}",
+        "commitMessage": "=New Blog Post: {{ $json.frontmatter.title }}",
+        "additionalParameters": {
+          "branch": {
+            "branch": "cloudflare"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        10256,
+        960
+      ],
+      "id": "e248b527-402e-4548-aac2-f23c7052811b",
+      "name": "Create a file",
+      "webhookId": "ff56040e-2c45-439c-ae51-080c6eba6a91",
+      "credentials": {
+        "githubApi": {
+          "id": "GLPcEF4P5cGcRuhy",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c5fa8137-605c-4cae-9217-19ab612679ee",
+              "name": "result",
+              "value": "={{ $json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        8784,
+        864
+      ],
+      "id": "d7ebd665-33ae-404f-9597-26bfc42a5a87",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cutoff = Date.now() - (24 * 60 * 60 * 1000); // last 24 hrs\n\nreturn $input.all()\n  .filter(item => {\n    const pub = new Date(item.json.pubDate || item.json.isoDate || 0);\n    return pub.getTime() > cutoff;\n  })\n  .map(item => ({\n    json: {\n      source: \"rss\",\n      feed_name: item.json.feed_name || \"unknown\",\n      title: item.json.title,\n      slug: (item.json.title || \"\").toLowerCase().replace(/[^a-z0-9]+/g, \"-\").slice(0, 60),\n      url: item.json.link,\n      summary: item.json.contentSnippet?.slice(0, 500),\n      pub_date: item.json.pubDate,\n      composite_score: 40, // RSS items get base score; no engagement data available\n      source_trust: [\"techcrunch\",\"wired\",\"krebsonsecurity\"].some(t => (item.json.link||\"\").includes(t)) ? 20 : 10\n    }\n  }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        1904
+      ],
+      "id": "54ca4ad3-8aff-42d1-b092-b98c02c9d31d",
+      "name": "normalize RSS output",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "219d0845-16da-423c-910e-19924e15a878",
+              "leftValue": "={{ $json?.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        7440,
+        528
+      ],
+      "id": "d80de862-7bc0-4650-b497-c6384b43dd26",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8a3e5a0c-d8b0-4b5a-b270-3e81fc5391ac",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notExists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        7664,
+        784
+      ],
+      "id": "cde96af8-1597-4aa6-aa9e-2914b0be3347",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const parseOutput = $('parse and validate').first().json;\nconst frontmatter = parseOutput.frontmatter;\nlet content = parseOutput.content_mdx;\n\nif (!content) {\n  throw new Error(\"content_mdx missing from parse step — cannot build MDX file.\");\n}\n\n// Normalise line endings\ncontent = content.replace(/\\r\\n/g, \"\\n\");\n\n// ============================================================\n// LINE-BY-LINE PROCESSOR\n// Handles blank line injection without breaking tables or lists\n// ============================================================\nfunction ensureBlockSpacing(text) {\n  const lines = text.split(\"\\n\");\n  const result = [];\n\n  for (let i = 0; i < lines.length; i++) {\n    const prev = result[result.length - 1] ?? \"\";\n    const curr = lines[i];\n    const next = lines[i + 1] ?? \"\";\n\n    const isHeading       = /^#{1,3} /.test(curr);\n    const isFenceOpen     = /^```/.test(curr);\n    const isCalloutOpen   = /^<Callout/.test(curr);\n    const isCalloutClose  = /^<\\/Callout>/.test(curr);\n    const isTableRow      = /^\\|/.test(curr);\n    const prevIsTableRow  = /^\\|/.test(prev);\n    const nextIsTableRow  = /^\\|/.test(next);\n    const prevIsBlank     = prev.trim() === \"\";\n    const nextIsBlank     = next.trim() === \"\";\n\n    // --- Inject blank line BEFORE these block elements ---\n    if (!prevIsBlank && (isHeading || isFenceOpen || isCalloutOpen)) {\n      result.push(\"\");\n    }\n\n    // --- For table rows: only inject blank line before the FIRST row of a block ---\n    if (isTableRow && !prevIsTableRow && !prevIsBlank) {\n      result.push(\"\");\n    }\n\n    result.push(curr);\n\n    // --- Inject blank line AFTER these block elements ---\n    if (!nextIsBlank && (isHeading || isCalloutClose)) {\n      result.push(\"\");\n    }\n\n    // --- For table rows: only inject blank line after the LAST row of a block ---\n    if (isTableRow && !nextIsTableRow && !nextIsBlank) {\n      result.push(\"\");\n    }\n\n    // --- Closing fence: blank line after ---\n    if (isFenceOpen && !nextIsBlank) {\n      // Don't add here — let the fence closing line handle it\n    }\n    if (/^```$/.test(curr) && !nextIsBlank && next !== \"\") {\n      result.push(\"\");\n    }\n  }\n\n  return result.join(\"\\n\");\n}\n\ncontent = ensureBlockSpacing(content);\n\n// ============================================================\n// CALLOUT LIST FIX\n// List items inside JSX components need a blank line after the\n// opening tag and before the closing tag, and each * item must\n// be on its own line (the AI sometimes collapses them)\n// ============================================================\ncontent = content.replace(\n  /<Callout([^>]*)>([\\s\\S]*?)<\\/Callout>/g,\n  (match, attrs, inner) => {\n    let fixed = inner;\n\n    // Normalise collapsed bullet points\n    // AI sometimes produces \"* item1\\n* item2\" as \"* item1 * item2\" or similar\n    fixed = fixed.replace(/(\\*[^\\n*]+)\\s*\\*\\s/g, \"$1\\n* \");\n\n    // Ensure each list item is on its own line\n    fixed = fixed.replace(/([^\\n])\\n\\*/g, \"$1\\n\\n*\");\n\n    // Trim inner content and wrap with blank lines so MDX parser\n    // treats the list as a block node, not inline text\n    fixed = fixed.trim();\n\n    return `<Callout${attrs}>\\n\\n${fixed}\\n\\n</Callout>`;\n  }\n);\n\n// Collapse 3+ blank lines to 2 (clean up any over-insertion)\ncontent = content.replace(/\\n{3,}/g, \"\\n\\n\");\n\n// ============================================================\n// REST OF FORMATTER (unchanged)\n// ============================================================\nconst photos = $input.first().json.photos;\nconst bannerImage = (Array.isArray(photos) && photos.length > 0)\n  ? photos[0].src.original\n  : \"\";\n\nconst publishedAt = frontmatter.publishedAt || new Date().toISOString();\n\nconst rawTags = Array.isArray(frontmatter.tags) ? frontmatter.tags : [];\nconst tags = [...new Set(\n  rawTags.map(t =>\n    String(t).toLowerCase().trim().replace(/\\s+/g, \"-\").replace(/[^a-z0-9-]/g, \"\")\n  ).filter(Boolean)\n)];\n\nconst category = frontmatter.category || \"General\";\nconst ytId = frontmatter.youtubeVideoId || \"\";\n\nconst escapeVal = (str) => {\n  if (!str) return \"\";\n  return String(str).replace(/\"/g, '\\\\\"');\n};\n\nconst draftRaw = frontmatter.draft;\nconst isDraft = draftRaw === true || String(draftRaw).toLowerCase() === \"true\";\n\nconst mdxFrontmatter = [\n  \"---\",\n  `title: \"${escapeVal(frontmatter.title)}\"`,\n  `slug: \"${escapeVal(frontmatter.slug)}\"`,\n  `description: \"${escapeVal(frontmatter.description)}\"`,\n  `ogTitle: \"${escapeVal(frontmatter.ogTitle || frontmatter.title)}\"`,\n  `ogDescription: \"${escapeVal(frontmatter.ogDescription || frontmatter.description)}\"`,\n  `bannerImage: \"${bannerImage}\"`,\n  `youtubeVideoId: \"${escapeVal(ytId)}\"`,\n  `publishedAt: \"${publishedAt}\"`,\n  `draft: ${isDraft}`,\n  `category: \"${escapeVal(category)}\"`,\n  `tags:`,\n  ...tags.map(t => `  - ${t}`),\n  \"---\",\n  \"\",\n  content.trim()\n].join(\"\\n\");\n\nreturn [{\n  json: {\n    ...parseOutput,\n    mdx_content: mdxFrontmatter\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10032,
+        960
+      ],
+      "id": "04e5172e-0cdf-47a0-a707-897c71d45211",
+      "name": "MDX builder"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8e778537-d296-49dc-aa9c-9002358a6572",
+              "leftValue": "={{ $json?.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notExists",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "2084d102-902e-449f-a3f8-6c1160d92451",
+              "leftValue": "={{ $json.composite_score }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        3136,
+        1152
+      ],
+      "id": "cc2a65eb-6679-4916-8d69-faf39ae0f7b4",
+      "name": "Filter2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4defef4b-9ae7-47ec-98ec-60fe053aadd8",
+              "name": "search",
+              "value": "={{ $json.search }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        7888,
+        528
+      ],
+      "id": "4c8f8c5c-32b4-4dc5-8955-856ac3d621a7",
+      "name": "Edit Fields6"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "13fb40b7-c627-4359-81bf-8d832addcf83",
+              "name": "youtube",
+              "value": "={{ $json.youtube }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        7888,
+        1152
+      ],
+      "id": "da3fbaac-1bf8-419e-99cc-bcf638812631",
+      "name": "Edit Fields7"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "={\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"type\": \"object\",\n  \"required\": [\"frontmatter\", \"content_mdx\"],\n  \"additionalProperties\": false,\n  \"properties\": {\n    \"frontmatter\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"title\",\n        \"slug\",\n        \"description\",\n        \"ogTitle\",\n        \"ogDescription\",\n        \"category\",\n        \"tags\",\n        \"youtubeVideoId\",\n        \"bannerImageQuery\",\n        \"publishedAt\",\n        \"draft\"\n      ],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"title\": {\n          \"type\": \"string\",\n          \"minLength\": 10,\n          \"maxLength\": 100,\n          \"description\": \"The blog post title. No markdown, no quotes. Plain text only.\"\n        },\n        \"slug\": {\n          \"type\": \"string\",\n          \"pattern\": \"^[a-z0-9]+(?:-[a-z0-9]+)*$\",\n          \"minLength\": 3,\n          \"maxLength\": 80,\n          \"description\": \"URL-safe slug. Lowercase letters, numbers, and hyphens only. No spaces or special characters.\"\n        },\n        \"description\": {\n          \"type\": \"string\",\n          \"minLength\": 50,\n          \"maxLength\": 160,\n          \"description\": \"Meta description for SEO. Plain text, no markdown. 50-160 characters.\"\n        },\n        \"ogTitle\": {\n          \"type\": \"string\",\n          \"minLength\": 10,\n          \"maxLength\": 90,\n          \"description\": \"Open Graph title for social sharing. Plain text only.\"\n        },\n        \"ogDescription\": {\n          \"type\": \"string\",\n          \"minLength\": 50,\n          \"maxLength\": 200,\n          \"description\": \"Open Graph description for social sharing. Plain text only.\"\n        },\n        \"category\": {\n          \"type\": \"string\",\n          \"enum\": [\"AI\", \"Automation\", \"Development\", \"Business\", \"Tutorial\", \"News\"],\n          \"description\": \"Single category from the allowed list only.\"\n        },\n        \"tags\": {\n          \"type\": \"array\",\n          \"minItems\": 2,\n          \"maxItems\": 6,\n          \"uniqueItems\": true,\n          \"items\": {\n            \"type\": \"string\",\n            \"pattern\": \"^[a-z0-9]+(?:-[a-z0-9]+)*$\",\n            \"minLength\": 2,\n            \"maxLength\": 30,\n            \"description\": \"Lowercase hyphenated tag. No spaces, no uppercase.\"\n          },\n          \"description\": \"2 to 6 tags. Each tag must be lowercase with hyphens, no spaces.\"\n        },\n        \"youtubeVideoId\": {\n          \"type\": \"string\",\n          \"pattern\": \"^([a-zA-Z0-9_-]{11})?$\",\n          \"description\": \"YouTube video ID (11 characters) or empty string if no video.\"\n        },\n        \"bannerImageQuery\": {\n          \"type\": \"string\",\n          \"minLength\": 3,\n          \"maxLength\": 80,\n          \"description\": \"Short plain-text search query used to find a banner image on Pexels. No quotes or special characters.\"\n        },\n        \"publishedAt\": {\n          \"type\": \"string\",\n          \"pattern\": \"^\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}\\\\.\\\\d{3}Z$\",\n          \"description\": \"ISO 8601 UTC datetime string of today date. Example: 2026-03-31T14:30:00.000Z\"\n        },\n        \"draft\": {\n          \"type\": \"boolean\",\n          \"description\": \"Boolean true or false only. Never a string.\"\n        }\n      }\n    },\n    \"content_mdx\": {\n      \"type\": \"string\",\n      \"minLength\": 500,\n      \"description\": \"The full MDX blog post body. Must be a valid JSON string — all newlines as \\\\n, all double quotes as \\\\\\\". No raw line breaks inside this value.\"\n    }\n  }\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        9424,
+        1216
+      ],
+      "id": "56b5fd84-fc9f-4b17-8290-ef4f141bc10a",
+      "name": "Structured Output Parser",
+      "retryOnFail": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.1-8b-instant",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        9360,
+        1424
+      ],
+      "id": "db2998cd-6480-41d6-9c17-2738d49b0990",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "TM8jjOqClnENsxHb",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8ada5f36-cdc7-4c50-9fbc-d628099b382b",
+              "leftValue": "={{ $json?.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notExists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        3440,
+        1536
+      ],
+      "id": "ca896c38-b01e-4146-93a1-3201a9dee5f6",
+      "name": "Filter3"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C08QF3MD7CZ",
+          "mode": "list",
+          "cachedResultName": "ai-agent-chat"
+        },
+        "text": "Blog Post agent failed",
+        "otherOptions": {
+          "includeLinkToWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        9584,
+        1056
+      ],
+      "id": "c5585e4d-6971-4c73-8288-7ed4276990a5",
+      "name": "Send a message",
+      "webhookId": "94e0ae79-6676-4d82-b616-c00c647d9b30",
+      "credentials": {
+        "slackApi": {
+          "id": "7188Plra58491Ais",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C08QF3MD7CZ",
+          "mode": "list",
+          "cachedResultName": "ai-agent-chat"
+        },
+        "text": "Strucyured output didn't work",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        9776,
+        1216
+      ],
+      "id": "04d74f7f-7d33-4684-8ee7-29397aab6b35",
+      "name": "Send a message1",
+      "webhookId": "ae8d0ef9-2b3b-4923-9963-b0206c5a79ee",
+      "credentials": {
+        "slackApi": {
+          "id": "7188Plra58491Ais",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields7",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Edit Fields6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "execution vars",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "execution vars": {
+      "main": [
+        [
+          {
+            "node": "Getr Previous Topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create array of posts": {
+      "main": [
+        [
+          {
+            "node": "reddit token",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "queries",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "tags",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "rss links",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Youtube Videos",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Brave Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "reddit token": {
+      "main": [
+        [
+          {
+            "node": "subreddits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "loop over subreddits": {
+      "main": [
+        [
+          {
+            "node": "Aggregate1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "get hot posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get hot posts": {
+      "main": [
+        [
+          {
+            "node": "sanitize posts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "loop over subreddits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hacker News": {
+      "main": [
+        [
+          {
+            "node": "sanitize news",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "subreddits": {
+      "main": [
+        [
+          {
+            "node": "split subddits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "queries": {
+      "main": [
+        [
+          {
+            "node": "Split query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "split subddits": {
+      "main": [
+        [
+          {
+            "node": "loop over subreddits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split query": {
+      "main": [
+        [
+          {
+            "node": "loop over subreddits1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "loop over subreddits1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hacker News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "loop over subreddits1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "tags": {
+      "main": [
+        [
+          {
+            "node": "split tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "split tags": {
+      "main": [
+        [
+          {
+            "node": "loop over tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "loop over tags": {
+      "main": [
+        [
+          {
+            "node": "Filter2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dev.io",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sanitize posts": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sanitize news": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dev.io": {
+      "main": [
+        [
+          {
+            "node": "normalize articles",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Filter3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "normalize articles": {
+      "main": [
+        [
+          {
+            "node": "Wait2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait2": {
+      "main": [
+        [
+          {
+            "node": "loop over tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rss links": {
+      "main": [
+        [
+          {
+            "node": "split rss",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "split rss": {
+      "main": [
+        [
+          {
+            "node": "loop rss",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "loop rss": {
+      "main": [
+        [
+          {
+            "node": "Aggregate4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "normalize RSS output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait3": {
+      "main": [
+        [
+          {
+            "node": "loop rss",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Youtube Videos": {
+      "main": [
+        [
+          {
+            "node": "get videos details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get videos details": {
+      "main": [
+        [
+          {
+            "node": "normalize youtube",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        []
+      ]
+    },
+    "normalize youtube": {
+      "main": [
+        [
+          {
+            "node": "Aggregate5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "normalize brave": {
+      "main": [
+        [
+          {
+            "node": "Aggregate6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Aggregate3": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Aggregate4": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Aggregate5": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Aggregate6": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert row": {
+      "main": [
+        [
+          {
+            "node": "new topic details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "new topic details": {
+      "main": [
+        [
+          {
+            "node": "Brave reSearch",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "search youtube videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brave Search": {
+      "main": [
+        [
+          {
+            "node": "normalize brave",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brave reSearch": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields5": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "scrape url",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "scrape url": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "winners": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search youtube videos": {
+      "main": [
+        [
+          {
+            "node": "Split Out1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [
+          {
+            "node": "Filter1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "get video transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get video transcript": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait4": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "clean up request": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "merge research": {
+      "main": [
+        [
+          {
+            "node": "Aggregate9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "data": {
+      "main": [
+        [
+          {
+            "node": "winners",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "merge all research": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields3": {
+      "main": [
+        [
+          {
+            "node": "Wait4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate9": {
+      "main": [
+        [
+          {
+            "node": "merge all research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "brave search": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "youtube search": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter1": {
+      "main": [
+        [
+          {
+            "node": "youtube search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields4": {
+      "main": [
+        [
+          {
+            "node": "sanitize prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "parse and validate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sanitize prompts": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "parse and validate": {
+      "main": [
+        [
+          {
+            "node": "pexel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "pexel": {
+      "main": [
+        [
+          {
+            "node": "MDX builder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Getr Previous Topics": {
+      "main": [
+        [
+          {
+            "node": "Store Topics Var",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Topics Var": {
+      "main": [
+        [
+          {
+            "node": "Filter out skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter out skipped": {
+      "main": [
+        [
+          {
+            "node": "create array of posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "sanitize prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "normalize RSS output": {
+      "main": [
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "brave search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "clean up request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MDX builder": {
+      "main": [
+        [
+          {
+            "node": "Create a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter2": {
+      "main": [
+        [
+          {
+            "node": "Aggregate3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields6": {
+      "main": [
+        [
+          {
+            "node": "merge research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields7": {
+      "main": [
+        [
+          {
+            "node": "merge research",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ],
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter3": {
+      "main": [
+        [
+          {
+            "node": "Wait2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "When clicking ‘Execute workflow’": [
+      {
+        "run_id": "8928",
+        "slug": "announcement-temporary-llm-content-ban",
+        "datatableID": 5,
+        "user_message": "TOPIC: Announcement: Temporary LLM Content Ban\n\nWEB RESEARCH:\nArticle 1 (https://1a3orn.com/sub/machine-learning-bans.html):\nMany AI Safety Orgs Have Tried to Criminalize Currently-Existing Open-Source AI 1 A 3 O R N\n\nMany AI Safety Orgs Have Tried to Criminalize Currently-Existing Open-Source AI\n\nTags: essayseffort-postmachine-learningmindkill\n\nI've seen a few conversations where someone says something like this:\n\nI've been using an open-source LLM lately -- I'm a huge fan of not depending on OpenAI, Anthropic, or Google. But I'm really sad that the AI safety groups are trying to ban the kind of open-source LLM that I'm using.\n\nWhat! Almost no one actually wants to ban open source AI of the kind that you're using! That's just a recklessly-spread myth! AI Safety orgs just want to ban a tiny handful of future models -- no one has tried to pass laws that would have banned current open-sourced models!\n\nMany AI \"safety\" organizations or people have in the past advocated bans that would have criminalized the open-sourcing of models currently extant as of now, January 2024. Even more organizations have pushed for bans that would cap open source AI capabilities at more or less exactly their current limits.\n\n(I use open-sourcing broadly to refer to making weights generally available, not always to specific open-source compliant licensing.)\n\nAt least a handful of the organizations that have pushed for such bans are well-funded and becoming increasingly well-connected to policy makers.\n\nNote that I think it's entirely understandable that someone would not realize such bans have been the goal of some AI safety orgs!\n\nFor comprehensible reasons -- i.e., how many people judge such policies to be a horrible idea, including many people interested in AI safety -- such AI safety organizations have often directed the documents explaining their proposed policies to bureaucrats, legislative staffers, and so on, and not been proactive in communicating their goals to the public.\n\nNote also that not all AI safety organizations or AI-safety concerned people are trying to do this -- although, to be honest, a disturbing number are.\n\nAt least a handful of people in some organizations believe -- as do I -- that open source has been increasingly vital for AI safety work. Given how past ban proposals would have been harmful, I think many future such proposals are therefore likely to be harmful as well, especially given that the arguments for them look pretty much identical.\n\nThe Center for AI Safety is a well-funded (i.e., with > 9 million USD) 501c3 that focuses mostly on AI safety research and on outreach. You've probably heard of them because they gathered signatures for their sentence about AI safety.\n\nNevertheless, they are also involved in policy. In response to the National Telecommunications and Information Administration's (NTIA) request for comment they sent proposed regulatory rules to them.\n\nThese rules propose defining \"powerful AI systems\" as any systems that meet or exceed certain measures for any of the following:\n\nComputational resources used to train the system (e.g., 10^23 floati\n\n---\n\nArticle 2 (https://www.theguardian.com/technology/2026/mar/27/wikipedia-bans-ai):\nThe English language version of Wikipedia has more than 7.1m articles. Photograph: Boris Roessler/EPA\n\nThe English language version of Wikipedia has more than 7.1m articles. Photograph: Boris Roessler/EPA\n\nWikipedia bans AI-generated content in its online encyclopedia\n\nBan includes two exceptions: AI can still be used for translations, and to make minor copy edits\n\nWikipedia has banned the use of artificial intelligence in the generation or rewriting of content for its voluminous online encyclopedia.\n\nIn a recent policy change, Wikipedia said that the use of large language models (or LLMs) “often violates” its core principles and will not be allowed. The English language version of Wikipedia has more than 7.1m articles.\n\nThe use of AI has been a contentious issue among Wikipedia’s community of volunteer editors but a vote among the site’s editors supported the ban, according to 404 Media.\n\nThere are two exceptions to the new ban: AI can still be used for translations, and to make minor copy edits.\n\n“Editors are permitted to use LLMs to suggest basic copyedits to their own writing, and to incorporate some of them after human review, provided the LLM does not introduce content of its own,” the new policy states.\n\n“Caution is required, because LLMs can go beyond what you ask of them and change the meaning of the text such that it is not supported by the sources cited.”\n\nThe use of AI to find out basic information has proliferated to the point that ChatGPT reportedly overtook Wikipedia in monthly website visits last year.\n\nAI has also been embedded into web searches and email writing suggestions by tech companies. However, AI can still throw up misleading or “hallucinated” results, a situation that Jimmy Wales, founder of Wikipedia, has previously called a “mess”.\n\nLast year, Wales said that AI could help with some aspects of Wikipedia, it wouldn’t be used to draft articles, at least for now. “I wouldn’t say absolutely never, but at least not in the short run,” Wales told the BBC. “The latest models are still, from a Wikipedian standpoint, nowhere near good enough.”\n\nExplore more on these topics Wikipedia\n\nYOUTUBE VIDEOS:\nVideo 1: \"How to make ChatGPT less Agreeable #ai\" (https://youtube.com/watch?v=)\nTranscript excerpt: If your chat GPT always agrees with you on everything, then you just click here on the bottom left. Now choose personalization and paste this prompt in custom instructions. Now you can have real discussions with AI that includes counter questioning and problem solving.\n\nVideo 2: \"5 Things to Know BEFORE Using Cloudflare!\" (https://youtube.com/watch?v=)\nTranscript excerpt: - Cloudflare is one of the\nbest services you can use to improve your website speed,\nsecurity, and reliability. I've talked about it many\ntimes before on my channel, but there are some important\nthings you should be aware of before getting started with Cloudflare. Here are five things you need to know before using Cloudflare. The first thing you need to\nknow before using Cloudflare is that Cloudflare is not web hosting. This can be a common point\nof confusion among beginners but Cloudflare is not a\nreplacement for web hosting. You still need a web server\nto point Cloudflare to. What this means is that your\ndomain points to Cloudflare and Cloudflare manages\nyour domain's DNS records and then points people\nto the final destination. If you have the Cloudflare proxy enabled for a particular DNS record Cloudflare will store select website files on their Content Delivery Network. They're essentially going to\npick the most important files like the style sheet and certain images and things that take a\nwhile to make the page load. They'll store them on\ntheir wide server network across the world. Your website will then\nload more efficiently because Cloudflare will\nsend the visitor's computer to the closest server\ngeographically to them. Since Cloudflare has such\na big server network, that's likely almost always going to be closer than where your\nweb server is located. In other words, Cloudflare\ncan kind of start preloading certain website files\nfaster than if the computer had to go all the way\nto the main web server and back for every single file. However, just because Cloudflare stores some of your website's files\ndoes not make it web hosting. You still need a hosting\naccount with a provider of your choice to get\nstarted with Cloudflare. The second thing they know\nbefore using Cloudflare is that Cloudflare is free to use. When new users go to sign up, I'll often get comments\nor messages saying, \"Christian, Cloudflare is\nexpecting me to pay $20 a month to sign up. Are you sure\n\nVideo 3: \"How to Get a Free Google Gemini API Key – Step-by-Step Guide!\" (https://youtube.com/watch?v=)\nTranscript excerpt: [Music] I saw you in the evening light moon was shining oh so bright my heart was racing in the night it felt like everything was all right [Music] oh [Music]"
+      }
+    ],
+    "Schedule Trigger": [
+      {
+        "timestamp": "2026-03-26T22:52:50.565-07:00",
+        "Readable date": "March 26th 2026, 10:52:50 pm",
+        "Readable time": "10:52:50 pm",
+        "Day of week": "Thursday",
+        "Year": "2026",
+        "Month": "March",
+        "Day of month": "26",
+        "Hour": "22",
+        "Minute": "52",
+        "Second": "50",
+        "Timezone": "America/Los_Angeles (UTC-07:00)"
+      }
+    ],
+    "new topic details": [
+      {
+        "id": 15,
+        "topic_slug": "ai-assistance-when-contributing-to-the-linux-kernel",
+        "topic_title": "AI assistance when contributing to the Linux kernel",
+        "source": "hackernews",
+        "score": "234",
+        "status": "draft"
+      }
+    ],
+    "data": [
+      {
+        "candidates": [
+          [
+            {
+              "source": "reddit",
+              "subreddit": "artificial",
+              "title": "6 Months Using AI for Actual Work: What's Incredible, What's Overhyped, and What's Quietly Dangerous",
+              "slug": "6-months-using-ai-for-actual-work-what-s-incredible-what-s-o",
+              "url": "https://reddit.com/r/artificial/comments/1si5uiw/6_months_using_ai_for_actual_work_whats/",
+              "score_raw": 100,
+              "upvote_ratio": 0.76,
+              "num_comments": 55,
+              "created_utc": 1775872067,
+              "hours_old": 13,
+              "composite_score": 56
+            },
+            {
+              "source": "reddit",
+              "subreddit": "artificial",
+              "title": "How has Claude far surpassed the competitors? They were not first to market or ever had the most cash yet their feature are far and away the best on the market.",
+              "slug": "how-has-claude-far-surpassed-the-competitors-they-were-not-f",
+              "url": "https://reddit.com/r/artificial/comments/1shypcx/how_has_claude_far_surpassed_the_competitors_they/",
+              "score_raw": 63,
+              "upvote_ratio": 0.8,
+              "num_comments": 59,
+              "created_utc": 1775853999,
+              "hours_old": 18,
+              "composite_score": 48
+            },
+            {
+              "source": "reddit",
+              "subreddit": "artificial",
+              "title": "Google engineer rejected by 16 colleges uses AI to sue universities for racial discrimination",
+              "slug": "google-engineer-rejected-by-16-colleges-uses-ai-to-sue-unive",
+              "url": "https://reddit.com/r/artificial/comments/1shncya/google_engineer_rejected_by_16_colleges_uses_ai/",
+              "score_raw": 191,
+              "upvote_ratio": 0.82,
+              "num_comments": 89,
+              "created_utc": 1775829571,
+              "hours_old": 25,
+              "composite_score": 69
+            },
+            {
+              "source": "reddit",
+              "subreddit": "MachineLearning",
+              "title": "[D] 60% MatMul Performance Bug in cuBLAS on RTX 5090 [D]",
+              "slug": "-d-60-matmul-performance-bug-in-cublas-on-rtx-5090-d-",
+              "url": "https://reddit.com/r/MachineLearning/comments/1shtv0r/d_60_matmul_performance_bug_in_cublas_on_rtx_5090/",
+              "score_raw": 93,
+              "upvote_ratio": 0.99,
+              "num_comments": 7,
+              "created_utc": 1775843470,
+              "hours_old": 21,
+              "composite_score": 15
+            },
+            {
+              "source": "reddit",
+              "subreddit": "MachineLearning",
+              "title": "[D] Dealing with an unprofessional reviewer using fake references and personal attacks in ICML26",
+              "slug": "-d-dealing-with-an-unprofessional-reviewer-using-fake-refere",
+              "url": "https://reddit.com/r/MachineLearning/comments/1sg0pk1/d_dealing_with_an_unprofessional_reviewer_using/",
+              "score_raw": 83,
+              "upvote_ratio": 0.9,
+              "num_comments": 22,
+              "created_utc": 1775671807,
+              "hours_old": 68,
+              "composite_score": 13
+            },
+            {},
+            {
+              "source": "reddit",
+              "subreddit": "cybersecurity",
+              "title": "ShinyHunters Claims Rockstar Games Breach via Snowflake Integration",
+              "slug": "shinyhunters-claims-rockstar-games-breach-via-snowflake-inte",
+              "url": "https://reddit.com/r/cybersecurity/comments/1si8z49/shinyhunters_claims_rockstar_games_breach_via/",
+              "score_raw": 79,
+              "upvote_ratio": 0.97,
+              "num_comments": 7,
+              "created_utc": 1775881085,
+              "hours_old": 10,
+              "composite_score": 19
+            },
+            {
+              "source": "reddit",
+              "subreddit": "cybersecurity",
+              "title": "CPUID site hijacked to serve malware instead of HWMonitor downloads",
+              "slug": "cpuid-site-hijacked-to-serve-malware-instead-of-hwmonitor-do",
+              "url": "https://reddit.com/r/cybersecurity/comments/1shlzih/cpuid_site_hijacked_to_serve_malware_instead_of/",
+              "score_raw": 357,
+              "upvote_ratio": 0.99,
+              "num_comments": 24,
+              "created_utc": 1775826291,
+              "hours_old": 25,
+              "composite_score": 50
+            },
+            {
+              "source": "reddit",
+              "subreddit": "cybersecurity",
+              "title": "Claude Mythos Thread",
+              "slug": "claude-mythos-thread",
+              "url": "https://reddit.com/r/cybersecurity/comments/1shqu76/claude_mythos_thread/",
+              "score_raw": 188,
+              "upvote_ratio": 0.94,
+              "num_comments": 83,
+              "created_utc": 1775837080,
+              "hours_old": 22,
+              "composite_score": 72
+            },
+            {
+              "source": "reddit",
+              "subreddit": "cybersecurity",
+              "title": "Quitting cyber after 7 years",
+              "slug": "quitting-cyber-after-7-years",
+              "url": "https://reddit.com/r/cybersecurity/comments/1shm0p9/quitting_cyber_after_7_years/",
+              "score_raw": 312,
+              "upvote_ratio": 0.89,
+              "num_comments": 112,
+              "created_utc": 1775826374,
+              "hours_old": 25,
+              "composite_score": 95
+            },
+            {
+              "source": "reddit",
+              "subreddit": "cybersecurity",
+              "title": "Anthropic Model Scare Sparks Urgent Bessent, Powell Warning to Bank CEOs",
+              "slug": "anthropic-model-scare-sparks-urgent-bessent-powell-warning-t",
+              "url": "https://reddit.com/r/cybersecurity/comments/1shj2yo/anthropic_model_scare_sparks_urgent_bessent/",
+              "score_raw": 373,
+              "upvote_ratio": 0.93,
+              "num_comments": 165,
+              "created_utc": 1775818206,
+              "hours_old": 28,
+              "composite_score": 126
+            },
+            {
+              "source": "reddit",
+              "subreddit": "cybersecurity",
+              "title": "Recycled phone numbers pose a major security risk today and should not be tolerated despite their downsides.",
+              "slug": "recycled-phone-numbers-pose-a-major-security-risk-today-and-",
+              "url": "https://reddit.com/r/cybersecurity/comments/1shai5n/recycled_phone_numbers_pose_a_major_security_risk/",
+              "score_raw": 272,
+              "upvote_ratio": 0.86,
+              "num_comments": 90,
+              "created_utc": 1775789660,
+              "hours_old": 36,
+              "composite_score": 64
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "Announcement: Temporary LLM Content Ban",
+              "slug": "announcement-temporary-llm-content-ban",
+              "url": "https://reddit.com/r/programming/comments/1s9jkzi/announcement_temporary_llm_content_ban/",
+              "score_raw": 2696,
+              "upvote_ratio": 0.95,
+              "num_comments": 289,
+              "created_utc": 1775047700,
+              "hours_old": 242,
+              "composite_score": 138
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "State of the Subreddit (January 2027): Mods applications and rules updates",
+              "slug": "state-of-the-subreddit-january-2027-mods-applications-and-ru",
+              "url": "https://reddit.com/r/programming/comments/1qoxwdt/state_of_the_subreddit_january_2027_mods/",
+              "score_raw": 128,
+              "upvote_ratio": 0.95,
+              "num_comments": 94,
+              "created_utc": 1769565254,
+              "hours_old": 1765,
+              "composite_score": 8
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "Original Apollo 11 code open-sourced by NASA — original Command Module and Lunar Module code repos are now public domain resources",
+              "slug": "original-apollo-11-code-open-sourced-by-nasa-original-comman",
+              "url": "https://reddit.com/r/programming/comments/1sigsdp/original_apollo_11_code_opensourced_by_nasa/",
+              "score_raw": 280,
+              "upvote_ratio": 0.89,
+              "num_comments": 26,
+              "created_utc": 1775907625,
+              "hours_old": 3,
+              "composite_score": 117
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "Floating point from scratch: Hard Mode",
+              "slug": "floating-point-from-scratch-hard-mode",
+              "url": "https://reddit.com/r/programming/comments/1shxle1/floating_point_from_scratch_hard_mode/",
+              "score_raw": 102,
+              "upvote_ratio": 0.93,
+              "num_comments": 16,
+              "created_utc": 1775851512,
+              "hours_old": 18,
+              "composite_score": 22
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "The AWS Lambda 'Kiss of Death'",
+              "slug": "the-aws-lambda-kiss-of-death-",
+              "url": "https://reddit.com/r/programming/comments/1sgzwez/the_aws_lambda_kiss_of_death/",
+              "score_raw": 313,
+              "upvote_ratio": 0.93,
+              "num_comments": 66,
+              "created_utc": 1775763429,
+              "hours_old": 43,
+              "composite_score": 52
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "One Method Was Using 71% of CPU. Here's the Flame Graph.",
+              "slug": "one-method-was-using-71-of-cpu-here-s-the-flame-graph-",
+              "url": "https://reddit.com/r/programming/comments/1sh4li2/one_method_was_using_71_of_cpu_heres_the_flame/",
+              "score_raw": 79,
+              "upvote_ratio": 0.89,
+              "num_comments": 11,
+              "created_utc": 1775774085,
+              "hours_old": 40,
+              "composite_score": 11
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "How NASA Built Artemis II’s Fault-Tolerant Computer",
+              "slug": "how-nasa-built-artemis-ii-s-fault-tolerant-computer",
+              "url": "https://reddit.com/r/programming/comments/1sgnbec/how_nasa_built_artemis_iis_faulttolerant_computer/",
+              "score_raw": 517,
+              "upvote_ratio": 0.96,
+              "num_comments": 94,
+              "created_utc": 1775735238,
+              "hours_old": 51,
+              "composite_score": 74
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "Tailslayer: a hedged reads solution for DRAM refresh latency",
+              "slug": "tailslayer-a-hedged-reads-solution-for-dram-refresh-latency",
+              "url": "https://reddit.com/r/programming/comments/1sgtkdf/tailslayer_a_hedged_reads_solution_for_dram/",
+              "score_raw": 234,
+              "upvote_ratio": 0.88,
+              "num_comments": 89,
+              "created_utc": 1775749989,
+              "hours_old": 47,
+              "composite_score": 54
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "How Much Linear Memory Access Is Enough? (probably less than 128 kB)",
+              "slug": "how-much-linear-memory-access-is-enough-probably-less-than-1",
+              "url": "https://reddit.com/r/programming/comments/1sgqbl6/how_much_linear_memory_access_is_enough_probably/",
+              "score_raw": 161,
+              "upvote_ratio": 0.94,
+              "num_comments": 23,
+              "created_utc": 1775742927,
+              "hours_old": 49,
+              "composite_score": 21
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "USB for Software Developers",
+              "slug": "usb-for-software-developers",
+              "url": "https://reddit.com/r/programming/comments/1sgmxq2/usb_for_software_developers/",
+              "score_raw": 93,
+              "upvote_ratio": 0.94,
+              "num_comments": 1,
+              "created_utc": 1775734134,
+              "hours_old": 51,
+              "composite_score": 7
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "Fake It Until You Break It: The End Of Non-Technical Managers In Software Engineering Dawns",
+              "slug": "fake-it-until-you-break-it-the-end-of-non-technical-managers",
+              "url": "https://reddit.com/r/programming/comments/1sg5gss/fake_it_until_you_break_it_the_end_of/",
+              "score_raw": 1008,
+              "upvote_ratio": 0.89,
+              "num_comments": 196,
+              "created_utc": 1775682196,
+              "hours_old": 66,
+              "composite_score": 128
+            },
+            {
+              "source": "reddit",
+              "subreddit": "programming",
+              "title": "How Pizza Tycoon (1994) simulated traffic on a 25 MHz CPU",
+              "slug": "how-pizza-tycoon-1994-simulated-traffic-on-a-25-mhz-cpu",
+              "url": "https://reddit.com/r/programming/comments/1sg6y9x/how_pizza_tycoon_1994_simulated_traffic_on_a_25/",
+              "score_raw": 725,
+              "upvote_ratio": 0.98,
+              "num_comments": 47,
+              "created_utc": 1775685630,
+              "hours_old": 65,
+              "composite_score": 62
+            }
+          ],
+          [
+            {
+              "source": "hackernews",
+              "title": "AI assistance when contributing to the Linux kernel",
+              "slug": "ai-assistance-when-contributing-to-the-linux-kernel",
+              "url": "https://github.com/torvalds/linux/blob/master/Documentation/process/coding-assistants.rst",
+              "hn_id": "47721953",
+              "score_raw": 393,
+              "num_comments": 280,
+              "author": "hmokiguess",
+              "created_at": "2026-04-10T18:35:21Z",
+              "hours_old": 20,
+              "composite_score": 303
+            },
+            {
+              "source": "hackernews",
+              "title": "Launch HN: Twill.ai (YC S25) – Delegate to cloud agents, get back PRs",
+              "slug": "launch-hn-twill-ai-yc-s25-delegate-to-cloud-agents-get-back-",
+              "url": "https://twill.ai",
+              "hn_id": "47720418",
+              "score_raw": 74,
+              "num_comments": 79,
+              "author": "danoandco",
+              "created_at": "2026-04-10T16:22:13Z",
+              "hours_old": 22,
+              "composite_score": 77
+            },
+            {
+              "source": "hackernews",
+              "title": "Why do we tell ourselves scary stories about AI?",
+              "slug": "why-do-we-tell-ourselves-scary-stories-about-ai-",
+              "url": "https://www.quantamagazine.org/why-do-we-tell-ourselves-scary-stories-about-ai-20260410/",
+              "hn_id": "47718812",
+              "score_raw": 46,
+              "num_comments": 110,
+              "author": "lschueller",
+              "created_at": "2026-04-10T14:35:35Z",
+              "hours_old": 24,
+              "composite_score": 95
+            },
+            {
+              "source": "hackernews",
+              "title": "Great at gaming? US air traffic control wants you to apply",
+              "slug": "great-at-gaming-us-air-traffic-control-wants-you-to-apply",
+              "url": "https://www.bbc.com/news/articles/ce84rvx0e6do",
+              "hn_id": "47727575",
+              "score_raw": 36,
+              "num_comments": 44,
+              "author": "1659447091",
+              "created_at": "2026-04-11T05:04:17Z",
+              "hours_old": 10,
+              "composite_score": 62
+            },
+            {
+              "source": "hackernews",
+              "title": "Show HN: Hormuz Havoc, a satirical game that got overrun by AI bots in 24 hours",
+              "slug": "show-hn-hormuz-havoc-a-satirical-game-that-got-overrun-by-ai",
+              "url": "https://www.hormuz-havoc.com/",
+              "hn_id": "47729477",
+              "score_raw": 33,
+              "num_comments": 7,
+              "author": "kupadapuku",
+              "created_at": "2026-04-11T10:58:36Z",
+              "hours_old": 4,
+              "composite_score": 24
+            },
+            {
+              "source": "hackernews",
+              "title": "Ask HN: Hiring in the age of AI-assisted coding: what works?",
+              "slug": "ask-hn-hiring-in-the-age-of-ai-assisted-coding-what-works-",
+              "url": "https://news.ycombinator.com/item?id=47722081",
+              "hn_id": "47722081",
+              "score_raw": 21,
+              "num_comments": 12,
+              "author": "nitramm",
+              "created_at": "2026-04-10T18:47:49Z",
+              "hours_old": 20,
+              "composite_score": 14
+            },
+            {
+              "source": "hackernews",
+              "title": "Show HN: DecisionNode – shared structured memory for all AI coding tools via MCP",
+              "slug": "show-hn-decisionnode-shared-structured-memory-for-all-ai-cod",
+              "url": "https://github.com/decisionnode/DecisionNode",
+              "hn_id": "47723505",
+              "score_raw": 21,
+              "num_comments": 4,
+              "author": "AmmarSaleh50",
+              "created_at": "2026-04-10T20:50:55Z",
+              "hours_old": 18,
+              "composite_score": 7
+            },
+            {},
+            {},
+            {
+              "source": "hackernews",
+              "title": "Launch HN: Twill.ai (YC S25) – Delegate to cloud agents, get back PRs",
+              "slug": "launch-hn-twill-ai-yc-s25-delegate-to-cloud-agents-get-back-",
+              "url": "https://twill.ai",
+              "hn_id": "47720418",
+              "score_raw": 74,
+              "num_comments": 79,
+              "author": "danoandco",
+              "created_at": "2026-04-10T16:22:13Z",
+              "hours_old": 22,
+              "composite_score": 77
+            },
+            {}
+          ],
+          [
+            {
+              "source": "devto",
+              "title": "Turing and AI",
+              "slug": "turing-and-ai",
+              "url": "https://dev.to/mcsh/turing-and-ai-27aj",
+              "description": "Turing defines an intelligent machine as one that can cause doubt in the human perception of it. Cont...",
+              "score_raw": 8,
+              "num_comments": 0,
+              "reading_time": 2,
+              "hours_old": 52289,
+              "composite_score": 0
+            },
+            {
+              "source": "devto",
+              "title": "How to enhance a retail website with AI",
+              "slug": "how-to-enhance-a-retail-website-with-ai",
+              "url": "https://dev.to/revodavid/how-to-enhance-a-retail-website-with-ai-52m0",
+              "description": "I had a great time last week presenting for Global AI Community: On Virtual Tour, a continuous 30-hou...",
+              "score_raw": 5,
+              "num_comments": 0,
+              "reading_time": 1,
+              "hours_old": 52436,
+              "composite_score": 0
+            },
+            {
+              "source": "devto",
+              "title": "Getting started with SQL ",
+              "slug": "getting-started-with-sql-",
+              "url": "https://dev.to/crowintelligence/getting-started-with-sql-5af6",
+              "description": "description: SQL and databases are among the most needed data science skills, it is #3 right afrer Py...",
+              "score_raw": 6,
+              "num_comments": 0,
+              "reading_time": 5,
+              "hours_old": 52005,
+              "composite_score": 0
+            },
+            {
+              "source": "devto",
+              "title": "I Sent the Same Prompt Injection to Ten LLMs. Three Complied.",
+              "slug": "i-sent-the-same-prompt-injection-to-ten-llms-three-complied-",
+              "url": "https://dev.to/theskillsteam/i-sent-the-same-prompt-injection-to-ten-llms-three-complied-4jlf",
+              "description": "I started studying prompt injection in February. I was building Parapet, an open-source LLM firewall,...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 4,
+              "hours_old": 3,
+              "composite_score": 5
+            },
+            {
+              "source": "devto",
+              "title": "I wanted to build an Agent Memory System and blundered my way into 92% on LongMemEval",
+              "slug": "i-wanted-to-build-an-agent-memory-system-and-blundered-my-wa",
+              "url": "https://dev.to/shane-farkas/i-wanted-to-build-an-agent-memory-system-and-blundered-my-way-into-92-on-longmemeval-3b27",
+              "description": "Like most users of AI agents like Claude Code, I have been frustrated by the agent memory problem....",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 7,
+              "hours_old": 3,
+              "composite_score": 8
+            },
+            {
+              "source": "devto",
+              "title": "I Replaced 12 Kitchen Managers Guessing \"How Much Chicken Do We Need\" With 3 ML Models. Here's the Entire Architecture.",
+              "slug": "i-replaced-12-kitchen-managers-guessing-how-much-chicken-do-",
+              "url": "https://dev.to/dhaivat_jambudia/i-replaced-12-kitchen-managers-guessing-how-much-chicken-do-we-need-with-3-ml-models-heres-the-421e",
+              "description": "This is a case study: AI in Supply Chain Every restaurant chain has the same dirty secret. Nobody...",
+              "score_raw": 1,
+              "num_comments": 0,
+              "reading_time": 6,
+              "hours_old": 10,
+              "composite_score": 4
+            },
+            {
+              "source": "devto",
+              "title": "When does a difference engine become a search for truth?",
+              "slug": "when-does-a-difference-engine-become-a-search-for-truth-",
+              "url": "https://dev.to/treytomes/when-does-a-difference-engine-become-a-search-for-truth-jcf",
+              "description": "Scout had a seizure during her overnight training window.  I don't know a better way to put it.  I...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 3,
+              "hours_old": 10,
+              "composite_score": 2
+            },
+            {
+              "source": "devto",
+              "title": "What Does an LLM Actually Do?",
+              "slug": "what-does-an-llm-actually-do-",
+              "url": "https://dev.to/kambleakash0/what-an-llm-actually-does-ic6",
+              "description": "Pretraining, Prompting, Sampling, and Alignment   By the end of this post, you'll understand...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 17,
+              "hours_old": 4,
+              "composite_score": 17
+            },
+            {
+              "source": "devto",
+              "title": "Building Your Own \"Google Maps for Codebases\": A Guide to Semantic Code Search with LLMs",
+              "slug": "building-your-own-google-maps-for-codebases-a-guide-to-seman",
+              "url": "https://dev.to/midas126/building-your-own-google-maps-for-codebases-a-guide-to-semantic-code-search-with-llms-138g",
+              "description": "From File Explorer to Semantic Navigator: The Next Evolution of Code Understanding   We’ve...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 6,
+              "hours_old": 12,
+              "composite_score": 3
+            },
+            {
+              "source": "devto",
+              "title": "Conflux Release: A Spec-Driven Orchestrator for Parallel AI Development",
+              "slug": "conflux-release-a-spec-driven-orchestrator-for-parallel-ai-d",
+              "url": "https://dev.to/tumf/conflux-release-a-spec-driven-orchestrator-for-parallel-ai-development-2gbc",
+              "description": "Originally published on 2026-04-11 Original article (Japanese): Confluxをリリース:...",
+              "score_raw": 1,
+              "num_comments": 0,
+              "reading_time": 6,
+              "hours_old": 10,
+              "composite_score": 4
+            },
+            {
+              "source": "devto",
+              "title": "Building an MCP Server with Common Lisp",
+              "slug": "building-an-mcp-server-with-common-lisp",
+              "url": "https://dev.to/veer66/building-an-mcp-server-with-common-lisp-3lem",
+              "description": "I recently wanted to learn about MCP (Model Context Protocol). As someone whose default programming...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 3,
+              "hours_old": 12,
+              "composite_score": 2
+            },
+            {
+              "source": "devto",
+              "title": "Build a RAG Pipeline from Scratch in Python: A Step-by-Step Guide",
+              "slug": "build-a-rag-pipeline-from-scratch-in-python-a-step-by-step-g",
+              "url": "https://dev.to/akhileshpothuri/build-a-rag-pipeline-from-scratch-in-python-a-step-by-step-guide-2e37",
+              "description": "Turn any folder of documents into an AI that actually knows what it's talking about — no hallucinations, no expensive services, just Python and your own data.",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 9,
+              "hours_old": 18,
+              "composite_score": 4
+            },
+            {
+              "source": "devto",
+              "title": "🤖 Building a Private, Local WhatsApp AI Assistant with Node.js & Ollama",
+              "slug": "-building-a-private-local-whatsapp-ai-assistant-with-node-js",
+              "url": "https://dev.to/kernelcero/building-a-smart-whatsapp-assistant-with-nodejs-wppconnect-466c",
+              "description": "Hello, dev community! 👋 I’ve been working on a personal project lately: a WhatsApp AI Bot that...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 2,
+              "hours_old": 15,
+              "composite_score": 1
+            },
+            {
+              "source": "devto",
+              "slug": "",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 0,
+              "hours_old": null,
+              "composite_score": null
+            },
+            {
+              "source": "devto",
+              "slug": "",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 0,
+              "hours_old": null,
+              "composite_score": null
+            },
+            {
+              "source": "devto",
+              "title": "Microsoft Agent Framework 1.0 Validates MCP",
+              "slug": "microsoft-agent-framework-1-0-validates-mcp",
+              "url": "https://dev.to/gentic_news/microsoft-agent-framework-10-validates-mcp-5cff",
+              "description": "Microsoft Agent Framework 1.0's built-in MCP support increases the ROI of your Claude Code MCP servers by making them portable to a major enterprise f",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 3,
+              "hours_old": 2,
+              "composite_score": 4
+            },
+            {
+              "source": "devto",
+              "title": "Discussion: Remote Development & AI Tools | 0411-1156",
+              "slug": "discussion-remote-development-ai-tools-0411-1156",
+              "url": "https://dev.to/tacit_71799acf6d056b5155c/discussion-remote-development-ai-tools-0411-1156-1mon",
+              "description": "Title: Why Mobile Coding Still Sucks (And How AI Might Fix It)  We’ve all tried it: SSHing into a...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 1,
+              "hours_old": 3,
+              "composite_score": 1
+            },
+            {
+              "source": "devto",
+              "title": "Claude Managed Agents: How to Build on the Platform Instead of in Its Gaps",
+              "slug": "claude-managed-agents-how-to-build-on-the-platform-instead-o",
+              "url": "https://dev.to/gentic_news/claude-managed-agents-how-to-build-on-the-platform-instead-of-in-its-gaps-2nh3",
+              "description": "Claude Managed Agents turns long-running, stateful agents into an API call. For developers, this means building durable applications on a stable platf",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 3,
+              "hours_old": 4,
+              "composite_score": 3
+            },
+            {
+              "source": "devto",
+              "title": "The Day the Screens Went Blue: What We Learned from the CrowdStrike Catastrophe",
+              "slug": "the-day-the-screens-went-blue-what-we-learned-from-the-crowd",
+              "url": "https://dev.to/ayushsingh9999/the-day-the-screens-went-blue-what-we-learned-from-the-crowdstrike-catastrophe-45bf",
+              "description": "A deep dive into the July 2024 CrowdStrike outage, the multi-billion dollar bug, and how it is reshaping the future of endpoint security.",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 3,
+              "hours_old": 19,
+              "composite_score": 1
+            },
+            {
+              "source": "devto",
+              "title": "Discussion: Web Development / Creative Coding | 0411-1016",
+              "slug": "discussion-web-development-creative-coding-0411-1016",
+              "url": "https://dev.to/tacit_71799acf6d056b5155c/discussion-web-development-creative-coding-0411-1016-26gd",
+              "description": "Title: Why Retro is the New Modern: Implementing Glitch Effects in the Browser  Nostalgia is a...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 1,
+              "hours_old": 4,
+              "composite_score": 1
+            },
+            {
+              "source": "devto",
+              "title": "How Spec-Driven Development with Claude Code Cuts Planning Time by 80%",
+              "slug": "how-spec-driven-development-with-claude-code-cuts-planning-t",
+              "url": "https://dev.to/gentic_news/how-spec-driven-development-with-claude-code-cuts-planning-time-by-80-cl4",
+              "description": "A developer's workflow for using detailed spec files as the single source of truth for Claude Code, enabling precise, autonomous feature generation.",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 3,
+              "hours_old": 5,
+              "composite_score": 3
+            },
+            {
+              "source": "devto",
+              "title": "Discussion: Bridging the Gap Between Trend Data and Content Automation | 0411-0926",
+              "slug": "discussion-bridging-the-gap-between-trend-data-and-content-a",
+              "url": "https://dev.to/tacit_71799acf6d056b5155c/discussion-bridging-the-gap-between-trend-data-and-content-automation-0411-0926-5840",
+              "description": "Title: Stop Prompting from Scratch: Building a Trend-Driven Content Pipeline  Most developers using...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 1,
+              "hours_old": 5,
+              "composite_score": 1
+            },
+            {
+              "source": "devto",
+              "title": "Anthropic's Claude Code Boosts @-Mention Speed 3x for Large Enterprise Codebases",
+              "slug": "anthropic-s-claude-code-boosts-mention-speed-3x-for-large-en",
+              "url": "https://dev.to/gentic_news/anthropics-claude-code-boosts-mention-speed-3x-for-large-enterprise-codebases-kif",
+              "description": "Anthropic has released technical details on optimizing the @-mention feature in Claude Code, achieving a 3x speedup for large enterprise codebases. Th",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 4,
+              "hours_old": 7,
+              "composite_score": 3
+            },
+            {
+              "source": "devto",
+              "title": "AI Assistance When Contributing to the Linux Kernel",
+              "slug": "ai-assistance-when-contributing-to-the-linux-kernel",
+              "url": "https://dev.to/onsen/ai-assistance-when-contributing-to-the-linux-kernel-522e",
+              "description": "AI Assistance When Contributing to the Linux Kernel - Complete guide and honest review for 2026.",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 8,
+              "hours_old": 8,
+              "composite_score": 6
+            },
+            {
+              "source": "devto",
+              "title": "Discussion: AI & Privacy Discussion | 0411-0418",
+              "slug": "discussion-ai-privacy-discussion-0411-0418",
+              "url": "https://dev.to/tacit_71799acf6d056b5155c/discussion-ai-privacy-discussion-0411-0418-3h2l",
+              "description": "The Missing Link in Personal AI: Why We Need Private Context Hubs. As AI agents become more...",
+              "score_raw": 0,
+              "num_comments": 0,
+              "reading_time": 1,
+              "hours_old": 10,
+              "composite_score": 1
+            }
+          ],
+          [
+            {
+              "source": "youtube",
+              "title": "I Tested Claude's New Managed Agents... What You Need To Know",
+              "slug": "i-tested-claude-s-new-managed-agents-what-you-need-to-know",
+              "url": "https://youtube.com/watch?v=27Y44JYXZJ8",
+              "video_id": "27Y44JYXZJ8",
+              "channel": "Nate Herk | AI Automation",
+              "description": "Full courses + unlimited support: https://www.skool.com/ai-automation-society-plus/about?el=managed-agents\nAll my FREE resources: https://www.skool.com/ai-automation-society/about?el=managed-agents\nApply for my YT podcast: https://podcast.nateherk.com/apply\nWork with me: https://uppitai.com/\n\nMy Tools💻\n14 day FREE n8n trial: https://n8n.partnerlinks.io/22crlu8afq5r\nCode NATEHERK to Self-Host Claude Code for 10% off (annual plan): https://www.hostinger.com/vps/claude-code-hosting\nVoice to text: ",
+              "views": 114486,
+              "likes": 2213,
+              "comments": 139,
+              "hours_old": 64,
+              "composite_score": 211
+            },
+            {
+              "source": "youtube",
+              "title": "The ONLY Claude Cowork Tutorial You'll Ever Need in 2026",
+              "slug": "the-only-claude-cowork-tutorial-you-ll-ever-need-in-2026",
+              "url": "https://youtube.com/watch?v=62nJ0vMD_Ig",
+              "video_id": "62nJ0vMD_Ig",
+              "channel": "Zinho Automates",
+              "description": "The ONLY Claude Cowork Tutorial You'll Ever Need in 2026. Join our FREE community: https://www.skool.com/ai-launchpad/about\n\nChapters:\n0:00 - Intro\n1:15 - What is Claude Cowork?\n2:35 - Setup cowork the right way \n4:17 - Your first real task\n5:28 - Projects (Persistent memory)\n6:57 - Skills \n8:33 - Scheduled task\n9:58 - Dispatch\n11:13 - The full stack together\n13:01 - Outro\n\nFor business inquiries including sponsorships and collaborations, please email:\nbusiness@zinhomedia.com",
+              "views": 46615,
+              "likes": 0,
+              "comments": 19,
+              "hours_old": 121,
+              "composite_score": 38
+            },
+            {
+              "source": "youtube",
+              "title": "Learn Claude before it replace you | Master Claude From Scratch | AI for Everyone: Session 1",
+              "slug": "learn-claude-before-it-replace-you-master-claude-from-scratc",
+              "url": "https://youtube.com/watch?v=7FruOP4Vybg",
+              "video_id": "7FruOP4Vybg",
+              "channel": "Krish Naik",
+              "description": "🚀 We're going LIVE today. Session 1 of AI for Everyone: From Tools to Systems.\n\nToday's topic: Claude - the most powerful AI platform of 2026, and the one most professionals are using at 10% of its capability.\n\nWe're setting it up properly - Projects, Skills, and Memory - so it actually knows your job and works the way you do.\n\n𝗪𝗛𝗔𝗧 𝗪𝗘 𝗖𝗢𝗩𝗘𝗥 𝗧𝗢𝗗𝗔𝗬\n→ Claude's model family — which to use and when\n→ Claude Projects: context that persists across every session\n→ Skills: teach Claude ",
+              "views": 34097,
+              "likes": 1069,
+              "comments": 21,
+              "hours_old": 69,
+              "composite_score": 60
+            },
+            {
+              "source": "youtube",
+              "title": "5 AI Agent Use Cases I’d Start Today to Make Money Online",
+              "slug": "5-ai-agent-use-cases-i-d-start-today-to-make-money-online",
+              "url": "https://youtube.com/watch?v=tvrvAj6mNdY",
+              "video_id": "tvrvAj6mNdY",
+              "channel": "Mikey No Code",
+              "description": "✅ Best AI Agent Tool is Base44 https://base44.pxf.io/c/6440076/3820726/25619?trafcat=agent&sharedid=agent3\n\n✅ FREE Masterclass: Build AI Agents, Apps, SaaS & Websites with AI https://mikeyno-code.com/Skool-base44\n\n✅ Start Building Today: Join the BEST No Code Community https://mikeyno-code.com/Skool\n\n🔵 Get the FREE App Store Submission Checklist (step by step): https://mikeys-5-min-checklist.netlify.app/\n\nIn this video, I break down powerful AI agent use cases that can actually help you make mo",
+              "views": 18699,
+              "likes": 0,
+              "comments": 21,
+              "hours_old": 120,
+              "composite_score": 38
+            },
+            {
+              "source": "youtube",
+              "title": "Top 5 AI Skills to Learn in 2026 🚀 (Stay Relevant or Fall Behind)",
+              "slug": "top-5-ai-skills-to-learn-in-2026-stay-relevant-or-fall-behin",
+              "url": "https://youtube.com/watch?v=ir10fvx9v0k",
+              "video_id": "ir10fvx9v0k",
+              "channel": "Gowtham Tirri Telugu",
+              "description": "AI is changing everything… but most people are still learning the wrong skills.\n\nIn this video, we break down the top 5 AI skills you need to learn in 2026 to stay relevant in the fast-changing tech world.\n\nThis is not generic advice — these are real, high-demand skills used in AI development, automation, and modern software engineering.\n\n1. Skill Engineering (SOP Thinking)\nLearn how to convert your work into step-by-step processes so AI tools like ChatGPT can execute them. This is the foundatio",
+              "views": 36089,
+              "likes": 1831,
+              "comments": 216,
+              "hours_old": 97,
+              "composite_score": 246
+            }
+          ],
+          [
+            {
+              "source": "brave",
+              "title": "Developers are slacking on AI-generated code safety – here's why it could come back to haunt them | IT Pro",
+              "slug": "developers-are-slacking-on-ai-generated-code-safety-here-s-w",
+              "url": "https://itpro.com/software/development/developers-are-slacking-on-ai-generated-code-safety-heres-why-it-could-come-back-to-haunt-them",
+              "description": "Organizations are taking a slapdash approach to AI-generated code, with many spending far too little time on oversight, new research suggests.",
+              "domain": "itpro.com",
+              "age": "1 day ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "Emerging AI-Driven Threats Prompt Renewed Focus on Enterprise Cybersecurity",
+              "slug": "emerging-ai-driven-threats-prompt-renewed-focus-on-enterpris",
+              "url": "https://prnewswire.com/news-releases/emerging-ai-driven-threats-prompt-renewed-focus-on-enterprise-cybersecurity-302739101.html",
+              "description": "/PRNewswire/ -- Equity-Insider.com News Commentary — Anthropic just proved that even the company building the most powerful offensive cyber tool ever created...",
+              "domain": "prnewswire.com",
+              "age": "1 day ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "Prediction: Cybersecurity Spending Will Be Recession-Proof in 2026. Here Are 2 Stocks to Buy. | The Motley Fool",
+              "slug": "prediction-cybersecurity-spending-will-be-recession-proof-in",
+              "url": "https://www.fool.com/investing/2026/04/09/prediction-cybersecurity-spending-will-be-recessio/",
+              "description": "Wall Street has been worried that cybersecurity will be replaced by AI, but Project Glasswing shows that fear is overblown.",
+              "domain": "www.fool.com",
+              "age": "1 day ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "AI-Driven Risks Accelerate Enterprise Encryption Overhaul",
+              "slug": "ai-driven-risks-accelerate-enterprise-encryption-overhaul",
+              "url": "https://newswire.ca/news-releases/ai-driven-risks-accelerate-enterprise-encryption-overhaul-886997375.html",
+              "description": "/CNW/ -- USANewsGroup.com News Commentary -- The most powerful cyber weapon ever built was exposed by a rookie mistake. In late March, a basic configuration...",
+              "domain": "newswire.ca",
+              "age": "1 day ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "How AI Is Reshaping Cybersecurity Careers — Not Replacing Them | eSecurity Planet",
+              "slug": "how-ai-is-reshaping-cybersecurity-careers-not-replacing-them",
+              "url": "https://esecurityplanet.com/artificial-intelligence/how-ai-is-reshaping-cybersecurity-careers-not-replacing-them",
+              "description": "AI is shifting cybersecurity roles from manual tasks to decision-making and analysis.",
+              "domain": "esecurityplanet.com",
+              "age": "1 day ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "Camelot Secure Wins 2026 CIO 100 Award for Advancing AI-Driven Cybersecurity Automation and Threat Detection",
+              "slug": "camelot-secure-wins-2026-cio-100-award-for-advancing-ai-driv",
+              "url": "https://www.cybersecurity-insiders.com/camelot-secure-wins-2026-cio-100-award-for-advancing-ai-driven-cybersecurity-automation-and-threat-detection/",
+              "description": "Camelot Secure Wins 2026 CIO 100 Award for Advancing AI-Driven Automation and Threat Detection, improving security operations and response efficiency.",
+              "domain": "www.cybersecurity-insiders.com",
+              "age": "1 day ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "Powerful new AI model raises security risks | PBS News Hour Classroom",
+              "slug": "powerful-new-ai-model-raises-security-risks-pbs-news-hour-cl",
+              "url": "https://pbs.org/newshour/classroom/daily-news-lessons/2026/04/powerful-new-ai-models-raise-security-risks",
+              "description": "Discuss new AI tools and their potential threat to online security",
+              "domain": "pbs.org",
+              "age": "19 hours ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "Cybersecurity Trends 2026: AI, Quantum & Future Risks",
+              "slug": "cybersecurity-trends-2026-ai-quantum-future-risks",
+              "url": "https://computerworks.ca/cybersecurity-trends-2026-ai-quantum-future-risks",
+              "description": "Innovation and threats are both fast-paced and define the cybersecurity environment of 2026. The development of AI, automation, and quantum computing is changing the way businesses work- and attacks are executed.",
+              "domain": "computerworks.ca",
+              "age": "20 hours ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "2026 is Breakthrough Year for Reliable AI World Models and Continual Learning Prototypes | NextBigFuture.com",
+              "slug": "2026-is-breakthrough-year-for-reliable-ai-world-models-and-c",
+              "url": "https://nextbigfuture.com/2026/04/2026-is-breakthrough-year-for-reliable-ai-world-models-and-continual-learning-prototypes.html",
+              "description": "Demis Hassabis (DeepMind CEO) and other AI leaders sees the next big AI gains—and the path to AGI—will come from targeted algorithmic breakthroughs in areas",
+              "domain": "nextbigfuture.com",
+              "age": "19 hours ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "The state of AI security in 2026 | CIO",
+              "slug": "the-state-of-ai-security-in-2026-cio",
+              "url": "https://cio.com/article/4157398/the-state-of-ai-security-in-2026.html",
+              "description": "Key findings from the 2026 Red Canary Threat Detection Report.",
+              "domain": "cio.com",
+              "age": "16 hours ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            },
+            {
+              "source": "brave",
+              "title": "The Future of Software Development: Trends Shaping 2026 and Beyond",
+              "slug": "the-future-of-software-development-trends-shaping-2026-and-b",
+              "url": "https://techfelts.com/the-future-of-software-development-trends-shaping-2026-and-beyond/",
+              "description": "The future of software development with 2026 trends, including AI, automation, cloud-native architectures, and evolving developer tools shaping innovation.",
+              "domain": "techfelts.com",
+              "age": "1 day ago",
+              "domain_trust": 10,
+              "composite_score": 35
+            }
+          ]
+        ],
+        "run_id": "9193",
+        "used_slug": [
+          "test",
+          "test2",
+          "claude-code-s-source-leaked-via-a-map-file-in-their-npm-regi",
+          "announcement-temporary-llm-content-ban",
+          "automate-anything-claude-cowork-masterclass-part-1-",
+          "google-is-closing-android-37-orgs-are-fighting-back-techlore",
+          "how-microsoft-vaporized-a-trillion-dollars",
+          "i-built-a-multi-agent-ai-runtime-in-go-because-python-wasn-t",
+          "eight-years-of-wanting-three-months-of-building-with-ai",
+          "ai-may-be-making-us-think-and-write-more-alike",
+          "utility-is-all-you-need",
+          "openai-backs-illinois-bill-that-would-limit-when-ai-labs-can",
+          "i-replaced-12-kitchen-managers-guessing-how-much-chicken-do-"
+        ]
+      }
+    ]
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3cfdac2a292cbfe487f465f52793451e8131a690c8fc5fd5c9045f2c7be66234"
+  }
+}
